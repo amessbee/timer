@@ -170,3 +170,133 @@ test("invalid saved state does not prevent a new countdown", () => {
   tick(1000);
   shows("01:29:59");
 });
+
+const key = key => fireEvent.keyDown(document.body, { key });
+const number = (name, value) => fireEvent.change(screen.getByRole("spinbutton", { name }),
+  { target: { value: String(value) } });
+
+test("extra time runs past the main deadline and survives a paused reload", () => {
+  const { unmount } = mount();
+  click(/Edit duration/);
+  edit("00:00:03");
+  click("Extra time groups");
+  number("Extra minutes", 1);
+  click("Add group");
+  click("Start");
+  tick(4000);
+  shows("00:00:59");
+  shows("Standard time ended");
+  click("Pause");
+  unmount();
+  tick(70000);
+  mount();
+  shows("00:00:59");
+  click("Resume");
+  tick(59000);
+  expect(button("Start")).toBeEnabled();
+  expect(screen.getByRole("status")).toHaveTextContent("All finished");
+});
+
+test("control lock prevents shortcuts, idle controls return on movement", () => {
+  mount();
+  key(" ");
+  tick(5000);
+  expect(buttonHidden("Pause")).toBe(true);
+  fireEvent.pointerMove(document.body);
+  expect(button("Pause")).toBeVisible();
+  key("h");
+  expect(buttonHidden("Pause")).toBe(true);
+  key("h");
+  expect(button("Pause")).toBeVisible();
+  key("l");
+  key(" ");
+  tick(1000);
+  shows("01:29:54");
+  expect(buttonHidden("Reset")).toBe(true);
+  click("Unlock controls");
+  key(" ");
+  expect(button("Resume")).toBeVisible();
+});
+
+function buttonHidden(name) {
+  return !screen.queryByRole("button", { name });
+}
+
+test("warnings, end time, progress and optional overtime follow actual time", () => {
+  mount();
+  click("Display settings");
+  fireEvent.click(screen.getByLabelText("Count up after expiry"));
+  number("Amber", 12);
+  number("Orange", 4);
+  number("Red", 2);
+  click("Save warnings");
+  click("15 min");
+  click("Start");
+  shows("Ends");
+  tick(180000);
+  expect(screen.getByText("00:12:00")).toHaveClass("warning");
+  expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "80");
+  tick(480000);
+  expect(screen.getByText("00:04:00")).toHaveClass("late");
+  tick(120000);
+  expect(screen.getByText("00:02:00")).toHaveClass("urgent");
+  tick(123000);
+  shows("+00:00:03");
+});
+
+test("templates restore the title, duration and display preferences", () => {
+  const { unmount } = mount();
+  click(/Edit exam title/);
+  edit("Discrete Mathematics");
+  click("120 min");
+  click("Toggle seconds");
+  click("Templates");
+  click("Save current setup");
+  click("30 min");
+  click("Toggle seconds");
+  unmount();
+  mount();
+  click("Templates");
+  click(/Discrete Mathematics ·/);
+  shows("02:00");
+  shows("Discrete Mathematics");
+});
+
+test("announcements can be displayed and cleared mid-exam", () => {
+  mount();
+  click("Start");
+  click("Announcement");
+  fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Check your ID" } });
+  click("Display message");
+  shows("Check your ID");
+  click("Announcement");
+  click("Clear");
+  expect(screen.queryByText("Check your ID")).toBeNull();
+});
+
+test("signed adjustments update end time without losing elapsed time", () => {
+  mount();
+  click("Start");
+  tick(2000);
+  click("+1");
+  click("+10");
+  click("Adjust");
+  number("Minutes", -3);
+  click("Apply adjustment");
+  shows("01:37:58");
+});
+
+test("wake lock is requested on start and released on pause", async () => {
+  const release = jest.fn().mockResolvedValue(undefined);
+  const request = jest.fn().mockResolvedValue({ release, addEventListener: jest.fn() });
+  Object.defineProperty(navigator, "wakeLock", { value: { request }, configurable: true });
+  try {
+    mount();
+    await act(async () => { click("Start"); });
+    expect(request).toHaveBeenCalledWith("screen");
+    click("Pause");
+    expect(release).toHaveBeenCalledTimes(1);
+  } finally {
+    delete navigator.wakeLock;
+  }
+});

@@ -206,9 +206,10 @@ const RadialWaveAnimation = ({ animationIntensity }) => {
         createWaves();
       }
 
-      requestAnimationFrame(animateWaves);
+      frame = requestAnimationFrame(animateWaves);
     }
 
+    let frame;
     animateWaves();
 
     const handleResize = () => {
@@ -223,6 +224,7 @@ const RadialWaveAnimation = ({ animationIntensity }) => {
     window.addEventListener('resize', handleResize);
 
     return () => {
+      cancelAnimationFrame(frame);
       window.removeEventListener('resize', handleResize);
     };
   }, [animationIntensity]);
