@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from "react";
 import {
   SunIcon,
   MoonIcon,
@@ -10,19 +10,21 @@ import {
   EyeIcon,
   EyeSlashIcon,
   SpeakerWaveIcon,
-} from '@heroicons/react/24/solid';
+} from "@heroicons/react/24/solid";
 // import DotsAnimation from './DotsAnimation';
-import RadialWaveAnimation from './RadialWaveAnimation';
-import VisitorCounter from './VisitorCounter';
+import RadialWaveAnimation from "./RadialWaveAnimation";
+import VisitorCounter from "./VisitorCounter";
 
 const ExamTimerClock = ({ durationInMinutes = 60 }) => {
   const [timeRemaining, setTimeRemaining] = useState(durationInMinutes * 60);
   const [isRunning, setIsRunning] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
-  const [heading, setHeading] = useState("ITU Exam Timer");
+  const [heading, setHeading] = useState("Exam Timer");
   const [isEditingHeading, setIsEditingHeading] = useState(false);
   const [isEditingTime, setIsEditingTime] = useState(false);
-  const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'light');
+  const [theme, setTheme] = useState(
+    () => localStorage.getItem("theme") || "light",
+  );
   const [animationsEnabled, setAnimationsEnabled] = useState(true);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [isHidden, setIsHidden] = useState(false);
@@ -33,7 +35,7 @@ const ExamTimerClock = ({ durationInMinutes = 60 }) => {
   const originalDuration = useRef(durationInMinutes * 60);
   const intervalRef = useRef(null);
   const pausedTimeRef = useRef(null);
-    
+
   // Animation control popup state
   const [showAnimationControls, setShowAnimationControls] = useState(false);
   const animationControlsRef = useRef(null);
@@ -57,9 +59,9 @@ const ExamTimerClock = ({ durationInMinutes = 60 }) => {
   };
 
   const toggleTheme = () => {
-    const newTheme = theme === 'light' ? 'dark' : 'light';
+    const newTheme = theme === "light" ? "dark" : "light";
     setTheme(newTheme);
-    localStorage.setItem('theme', newTheme);
+    localStorage.setItem("theme", newTheme);
   };
 
   // const toggleAnimations = () => {
@@ -70,7 +72,7 @@ const ExamTimerClock = ({ durationInMinutes = 60 }) => {
     if (window.confirm("Do you want to add 5 minutes to the timer?")) {
       setTimeRemaining((prevTime) => prevTime + 5 * 60);
       if (isRunning) {
-        pausedTimeRef.current = Date.now() + ((timeRemaining + 5 * 60) * 1000);
+        pausedTimeRef.current = Date.now() + (timeRemaining + 5 * 60) * 1000;
       }
     }
   };
@@ -89,16 +91,19 @@ const ExamTimerClock = ({ durationInMinutes = 60 }) => {
 
   useEffect(() => {
     // Load saved state on mount
-    const savedState = JSON.parse(localStorage.getItem('timerState') || 'null');
-    
+    const savedState = JSON.parse(localStorage.getItem("timerState") || "null");
+
     if (savedState) {
       const { startTime, remainingTime, wasRunning } = savedState;
-      
+
       if (wasRunning && startTime) {
         // Calculate elapsed time since last save
         const elapsedSinceClose = Math.floor((Date.now() - startTime) / 1000);
-        const newRemainingTime = Math.max(originalDuration.current - elapsedSinceClose, 0);
-        
+        const newRemainingTime = Math.max(
+          originalDuration.current - elapsedSinceClose,
+          0,
+        );
+
         setTimeRemaining(newRemainingTime);
         setIsRunning(true);
         setStartTime(startTime);
@@ -110,91 +115,97 @@ const ExamTimerClock = ({ durationInMinutes = 60 }) => {
     }
   }, []);
   // Modify your existing timer start/pause logic
-// const toggleTimer = () => {
-//   if (!isRunning) {
-//     // Starting timer
-//     const now = Date.now();
-//     setStartTime(now);
-//     setIsRunning(true);
-//     setIsPaused(false);
-    
-//     localStorage.setItem('timerState', JSON.stringify({
-//       startTime: now,
-//       remainingTime: timeRemaining,
-//       wasRunning: true
-//     }));
-//   } else {
-//     // Pausing timer
-//     setIsRunning(false);
-//     setIsPaused(true);
-//     setStartTime(null); // Reset startTime on pause
-    
-//     localStorage.setItem('timerState', JSON.stringify({
-//       startTime: null,
-//       remainingTime: timeRemaining,
-//       wasRunning: false
-//     }));
-//   }
-// };
+  // const toggleTimer = () => {
+  //   if (!isRunning) {
+  //     // Starting timer
+  //     const now = Date.now();
+  //     setStartTime(now);
+  //     setIsRunning(true);
+  //     setIsPaused(false);
 
-// Add cleanup when timer ends
-useEffect(() => {
-  if (timeRemaining === 0) {
-    localStorage.removeItem('timerState');
-  }
-}, [timeRemaining]);
+  //     localStorage.setItem('timerState', JSON.stringify({
+  //       startTime: now,
+  //       remainingTime: timeRemaining,
+  //       wasRunning: true
+  //     }));
+  //   } else {
+  //     // Pausing timer
+  //     setIsRunning(false);
+  //     setIsPaused(true);
+  //     setStartTime(null); // Reset startTime on pause
 
-// Add cleanup on component unmount
-useEffect(() => {
-  return () => {
+  //     localStorage.setItem('timerState', JSON.stringify({
+  //       startTime: null,
+  //       remainingTime: timeRemaining,
+  //       wasRunning: false
+  //     }));
+  //   }
+  // };
+
+  // Add cleanup when timer ends
+  useEffect(() => {
+    if (timeRemaining === 0) {
+      localStorage.removeItem("timerState");
+    }
+  }, [timeRemaining]);
+
+  // Add cleanup on component unmount
+  useEffect(() => {
+    return () => {
+      if (isRunning) {
+        localStorage.setItem(
+          "timerState",
+          JSON.stringify({
+            startTime: startTime,
+            remainingTime: timeRemaining,
+            wasRunning: isRunning,
+          }),
+        );
+      }
+    };
+  }, [isRunning, startTime, timeRemaining]);
+
+  // Update the timer tick effect
+  useEffect(() => {
     if (isRunning) {
-      localStorage.setItem('timerState', JSON.stringify({
-        startTime: startTime,
-        remainingTime: timeRemaining,
-        wasRunning: isRunning
-      }));
-    }
-  };
-}, [isRunning, startTime, timeRemaining]);
+      // Set initial startTime if not set
+      if (!startTime) {
+        setStartTime(Date.now());
+      }
 
-// Update the timer tick effect
-useEffect(() => {
-  if (isRunning) {
-    // Set initial startTime if not set
-    if (!startTime) {
-      setStartTime(Date.now());
-    }
+      intervalRef.current = setInterval(() => {
+        setTimeRemaining((prev) => {
+          const now = Date.now();
+          const elapsed = Math.floor((now - startTime) / 1000);
+          const newTime = Math.max(originalDuration.current - elapsed, 0);
 
-    intervalRef.current = setInterval(() => {
-      setTimeRemaining(prev => {
-        const now = Date.now();
-        const elapsed = Math.floor((now - startTime) / 1000);
-        const newTime = Math.max(originalDuration.current - elapsed, 0);
+          // Save state on each tick
+          localStorage.setItem(
+            "timerState",
+            JSON.stringify({
+              startTime: startTime,
+              remainingTime: newTime,
+              wasRunning: true,
+            }),
+          );
 
-        // Save state on each tick
-        localStorage.setItem('timerState', JSON.stringify({
-          startTime: startTime,
-          remainingTime: newTime,
-          wasRunning: true
-        }));
-
-        if (newTime === 0) {
-          clearInterval(intervalRef.current);
-          localStorage.removeItem('timerState');
-        }
-        return newTime;
-      });
-    }, 1000);
-  } else {
-    clearInterval(intervalRef.current);
-  }
-
-  return () => {
-    if (intervalRef.current) {
+          if (newTime === 0) {
+            clearInterval(intervalRef.current);
+            localStorage.removeItem("timerState");
+          }
+          return newTime;
+        });
+      }, 1000);
+    } else {
       clearInterval(intervalRef.current);
     }
-  };
-}, [isRunning, startTime]);
+
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+      }
+    };
+  }, [isRunning, startTime]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -210,16 +221,17 @@ useEffect(() => {
     };
 
     // Add event listener
-    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("fullscreenchange", onFullScreenChange);
     return () => {
       document.removeEventListener("fullscreenchange", onFullScreenChange);
-      document.removeEventListener('mousedown', handleClickOutside);
-    }
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
   }, []);
 
   useEffect(() => {
-    document.body.className = theme === 'dark' ? 'bg-gray-900 text-white' : 'bg-gray-100 text-black';
+    document.body.className =
+      theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-100 text-black";
   }, [theme]);
 
   const startTimer = () => {
@@ -227,18 +239,21 @@ useEffect(() => {
       const now = Date.now();
       setIsRunning(true);
       setIsPaused(false);
-      
+
       // If resuming from pause, use remaining time
       // If starting fresh, use original duration
       const timeToUse = isPaused ? timeRemaining : originalDuration.current;
-      
-      setStartTime(now - ((originalDuration.current - timeToUse) * 1000));
-      
-      localStorage.setItem('timerState', JSON.stringify({
-        startTime: now,
-        remainingTime: timeToUse,
-        wasRunning: true
-      }));
+
+      setStartTime(now - (originalDuration.current - timeToUse) * 1000);
+
+      localStorage.setItem(
+        "timerState",
+        JSON.stringify({
+          startTime: now,
+          remainingTime: timeToUse,
+          wasRunning: true,
+        }),
+      );
     }
   };
 
@@ -247,13 +262,16 @@ useEffect(() => {
       clearInterval(intervalRef.current);
       setIsRunning(false);
       setIsPaused(true);
-      
+
       // Store current remaining time
-      localStorage.setItem('timerState', JSON.stringify({
-        startTime: null,
-        remainingTime: timeRemaining,
-        wasRunning: false
-      }));
+      localStorage.setItem(
+        "timerState",
+        JSON.stringify({
+          startTime: null,
+          remainingTime: timeRemaining,
+          wasRunning: false,
+        }),
+      );
     }
   };
 
@@ -272,7 +290,7 @@ useEffect(() => {
     setTimeRemaining(originalDuration.current);
     setStartTime(null);
     pausedTimeRef.current = null;
-    localStorage.removeItem('timerState');
+    localStorage.removeItem("timerState");
   };
 
   const formatTime = (seconds) => {
@@ -280,64 +298,107 @@ useEffect(() => {
     const minutes = Math.floor((seconds % 3600) / 60);
     const remainingSeconds = seconds % 60;
     if (showSeconds) {
-      return `${hours.toString().padStart(2, '0')}:${minutes
+      return `${hours.toString().padStart(2, "0")}:${minutes
         .toString()
-        .padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
+        .padStart(2, "0")}:${remainingSeconds.toString().padStart(2, "0")}`;
     } else {
-      return `${hours.toString().padStart(2, '0')}:${minutes
+      return `${hours.toString().padStart(2, "0")}:${minutes
         .toString()
-        .padStart(2, '0')}`;
+        .padStart(2, "0")}`;
     }
   };
 
   // Add this helper function
   const parseTimeInput = (input) => {
     // Remove any non-digit characters
-    const cleanInput = input.replace(/[^\d]/g, '');
-    
+    const cleanInput = input.replace(/[^\d]/g, "");
+
     if (cleanInput.length === 0) return 0;
-    
+
     // Convert HH:MM:SS format to seconds
     let seconds = 0;
     if (cleanInput.length <= 2) {
       seconds = parseInt(cleanInput);
     } else if (cleanInput.length <= 4) {
-      seconds = parseInt(cleanInput.slice(-2)) + parseInt(cleanInput.slice(0, -2)) * 60;
+      seconds =
+        parseInt(cleanInput.slice(-2)) + parseInt(cleanInput.slice(0, -2)) * 60;
     } else {
-      seconds = parseInt(cleanInput.slice(-2)) + 
-                parseInt(cleanInput.slice(-4, -2)) * 60 + 
-                parseInt(cleanInput.slice(0, -4)) * 3600;
+      seconds =
+        parseInt(cleanInput.slice(-2)) +
+        parseInt(cleanInput.slice(-4, -2)) * 60 +
+        parseInt(cleanInput.slice(0, -4)) * 3600;
     }
-    
+
     return seconds;
   };
 
   // Custom icons for seconds toggle
   const SecondsIcon = ({ className }) => (
-    <svg viewBox="0 0 34 34" fill="none" className={className} xmlns="http://www.w3.org/2000/svg">
-      <rect x="2" y="2" width="32" height="32" rx="6" fill="#fff" stroke="#2563eb" strokeWidth="2" />
-      <text x="4" y="22" fontFamily="monospace" fontSize="14" fill="#2563eb">:59</text>
+    <svg
+      viewBox="0 0 34 34"
+      fill="none"
+      className={className}
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <rect
+        x="2"
+        y="2"
+        width="32"
+        height="32"
+        rx="6"
+        fill="#fff"
+        stroke="#2563eb"
+        strokeWidth="2"
+      />
+      <text x="4" y="22" fontFamily="monospace" fontSize="14" fill="#2563eb">
+        :59
+      </text>
     </svg>
   );
   const SecondsOffIcon = ({ className }) => (
-    <svg viewBox="0 0 34 34" fill="none" className={className} xmlns="http://www.w3.org/2000/svg">
-      <rect x="2" y="2" width="32" height="32" rx="6" fill="#f3f4f6" stroke="#6b7280" strokeWidth="2" />
-      <text x="4" y="22" fontFamily="monospace" fontSize="14" fill="#6b7280">:59</text>
-      <line x1="6" y1="26" x2="26" y2="6" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" />
+    <svg
+      viewBox="0 0 34 34"
+      fill="none"
+      className={className}
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <rect
+        x="2"
+        y="2"
+        width="32"
+        height="32"
+        rx="6"
+        fill="#f3f4f6"
+        stroke="#6b7280"
+        strokeWidth="2"
+      />
+      <text x="4" y="22" fontFamily="monospace" fontSize="14" fill="#6b7280">
+        :59
+      </text>
+      <line
+        x1="6"
+        y1="26"
+        x2="26"
+        y2="6"
+        stroke="#ef4444"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+      />
     </svg>
   );
 
   return (
-    <div className={`flex flex-col items-center justify-center h-screen transition-colors duration-1000 ${theme === 'dark' ? 'bg-gray-900 text-white' : 'bg-gray-100 text-black'}`}>
+    <div
+      className={`flex flex-col items-center justify-center h-screen transition-colors duration-1000 ${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-100 text-black"}`}
+    >
       {animationsEnabled && (
-          <RadialWaveAnimation animationIntensity={animationIntensity}  />
-        
+        <RadialWaveAnimation animationIntensity={animationIntensity} />
       )}
 
       <div className="absolute top-4 right-4 cursor-pointer">
         {/* Previous icons */}
         <div onClick={toggleTheme}>
-          {theme === 'light' ? (
+          {theme === "light" ? (
             <MoonIcon className="w-8 h-8 text-gray-800 hover:text-gray-600" />
           ) : (
             <SunIcon className="w-8 h-8 text-yellow-400 hover:text-yellow-200" />
@@ -349,7 +410,7 @@ useEffect(() => {
           <div
             onClick={() => setShowSeconds((prev) => !prev)}
             className={`w-8 h-8 hover:text-gray-600 transition`}
-            title={showSeconds ? 'Hide Seconds' : 'Show Seconds'}
+            title={showSeconds ? "Hide Seconds" : "Show Seconds"}
           >
             {showSeconds ? (
               <SecondsIcon className="w-6 h-6" />
@@ -361,7 +422,7 @@ useEffect(() => {
 
         {/* Animation controls with popup */}
         <div className="relative mt-4">
-          <div 
+          <div
             onClick={() => setShowAnimationControls(!showAnimationControls)}
             // onMouseEnter={() => setShowAnimationControls(true)}
             className="relative"
@@ -375,25 +436,27 @@ useEffect(() => {
 
           {/* Animation Controls Popup */}
           {showAnimationControls && (
-            <div 
-            ref={animationControlsRef}
+            <div
+              ref={animationControlsRef}
               className={`absolute right-10 top-0 p-4 rounded-lg shadow-lg z-50 w-64
-                ${theme === 'dark' ? 'bg-gray-800' : 'bg-white'}`}
+                ${theme === "dark" ? "bg-gray-800" : "bg-white"}`}
             >
               <div className="flex items-center justify-between mb-4">
                 <SpeakerWaveIcon className="w-6 h-6" />
                 <span className="ml-2">Animation Intensity</span>
               </div>
-              
+
               <div className="flex items-center space-x-2">
                 <input
                   type="range"
                   min="0"
                   max="100"
                   value={animationIntensity}
-                  onChange={(e) => setAnimationIntensity(Number(e.target.value))}
+                  onChange={(e) =>
+                    setAnimationIntensity(Number(e.target.value))
+                  }
                   className={`w-full h-2 rounded-lg appearance-none cursor-pointer
-                    ${theme === 'dark' ? 'bg-gray-600' : 'bg-gray-200'}
+                    ${theme === "dark" ? "bg-gray-600" : "bg-gray-200"}
                     [&::-webkit-slider-thumb]:appearance-none
                     [&::-webkit-slider-thumb]:w-4
                     [&::-webkit-slider-thumb]:h-4
@@ -413,12 +476,12 @@ useEffect(() => {
                 <button
                   onClick={() => setAnimationsEnabled(!animationsEnabled)}
                   className={`px-3 py-1 rounded ${
-                    animationsEnabled 
-                      ? 'bg-red-500 hover:bg-red-600' 
-                      : 'bg-green-500 hover:bg-green-600'
+                    animationsEnabled
+                      ? "bg-red-500 hover:bg-red-600"
+                      : "bg-green-500 hover:bg-green-600"
                   } text-white`}
                 >
-                  {animationsEnabled ? 'Disable' : 'Enable'}
+                  {animationsEnabled ? "Disable" : "Enable"}
                 </button>
                 <button
                   onClick={() => setAnimationIntensity(50)}
@@ -438,9 +501,13 @@ useEffect(() => {
 
         <div onClick={toggleFullScreen} className="mt-4">
           {isFullScreen ? (
-            <ArrowsPointingInIcon className={`w-8 h-8 cursor-pointer ${theme === 'dark' ? 'text-gray-200 hover:text-gray-400' : 'text-gray-800 hover:text-gray-600'}`} />
+            <ArrowsPointingInIcon
+              className={`w-8 h-8 cursor-pointer ${theme === "dark" ? "text-gray-200 hover:text-gray-400" : "text-gray-800 hover:text-gray-600"}`}
+            />
           ) : (
-            <ArrowsPointingOutIcon className={`w-8 h-8 cursor-pointer ${theme === 'dark' ? 'text-gray-200 hover:text-gray-400' : 'text-gray-800 hover:text-gray-600'}`} />
+            <ArrowsPointingOutIcon
+              className={`w-8 h-8 cursor-pointer ${theme === "dark" ? "text-gray-200 hover:text-gray-400" : "text-gray-800 hover:text-gray-600"}`}
+            />
           )}
         </div>
 
@@ -480,11 +547,12 @@ useEffect(() => {
                 key={duration}
                 onClick={() => setPresetDuration(duration)}
                 className={`px-4 py-2 rounded-lg text-white transition-colors
-                  ${timeRemaining === duration * 60 
-                    ? 'bg-blue-600 ring-2 ring-blue-400' 
-                    : 'bg-blue-500 hover:bg-blue-600'
+                  ${
+                    timeRemaining === duration * 60
+                      ? "bg-blue-600 ring-2 ring-blue-400"
+                      : "bg-blue-500 hover:bg-blue-600"
                   }
-                  ${(isRunning || isPaused) ? 'opacity-50' : 'opacity-100'}
+                  ${isRunning || isPaused ? "opacity-50" : "opacity-100"}
                 `}
               >
                 {duration} min
@@ -505,7 +573,7 @@ useEffect(() => {
               }}
               onBlur={() => setIsEditingTime(false)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+                if (e.key === "Enter") {
                   setIsEditingTime(false);
                 }
               }}
@@ -530,16 +598,20 @@ useEffect(() => {
               onClick={startTimer}
               disabled={isRunning}
               className={`px-6 py-3 text-white rounded-lg shadow ${
-                isRunning ? 'bg-gray-500 cursor-not-allowed' : 'bg-green-500 hover:bg-green-600'
+                isRunning
+                  ? "bg-gray-500 cursor-not-allowed"
+                  : "bg-green-500 hover:bg-green-600"
               }`}
             >
-              {isPaused ? 'Resume' : 'Start'}
+              {isPaused ? "Resume" : "Start"}
             </button>
             <button
               onClick={pauseTimer}
               disabled={!isRunning}
               className={`px-6 py-3 text-white rounded-lg shadow ${
-                !isRunning ? 'bg-gray-500 cursor-not-allowed' : 'bg-yellow-500 hover:bg-yellow-600'
+                !isRunning
+                  ? "bg-gray-500 cursor-not-allowed"
+                  : "bg-yellow-500 hover:bg-yellow-600"
               }`}
             >
               Pause
@@ -548,7 +620,9 @@ useEffect(() => {
               onClick={stopTimer}
               disabled={!isRunning && !isPaused}
               className={`px-6 py-3 tex t-white rounded-lg shadow ${
-                (!isRunning && !isPaused) ? 'bg-gray-500 cursor-not-allowed' : 'bg-red-500 hover:bg-red-600'
+                !isRunning && !isPaused
+                  ? "bg-gray-500 cursor-not-allowed"
+                  : "bg-red-500 hover:bg-red-600"
               }`}
             >
               Stop
@@ -563,7 +637,12 @@ useEffect(() => {
         </>
       )}
 
-      <a href="https://github.com/amessbee/timer" target="_blank" rel="noopener noreferrer" className="signature absolute bottom-4 right-6 text-xs text-gray-500 z-20">
+      <a
+        href="https://github.com/amessbee/timer"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="signature absolute bottom-4 right-6 text-xs text-gray-500 z-20"
+      >
         amessbee/timer
       </a>
       <VisitorCounter />

@@ -13,8 +13,8 @@ This project is an exam timer application built with JavaScript, HTML, and CSS. 
 
 ## Getting Started
 
-- For a demonstration view the output at: [https://amessbee.github.io/timer/](https://amessbee.github.io/timer/) 
--to get a local copy up and running follow these simple steps.
+- For a demonstration view the output at: [https://amessbee.github.io/timer/](https://amessbee.github.io/timer/)
+  -to get a local copy up and running follow these simple steps.
 
 ## Usage
 
@@ -29,7 +29,7 @@ The Exam Timer app offers several interactive features to customize your experie
 
 ### Customization
 
-- **Edit Title**: Double-click on the "ITU Exam Timer" text to change it to any title you prefer.
+- **Edit Title**: Double-click on the "Exam Timer" text to change it to any title you prefer.
 - **Theme Toggle**: Click the sun/moon icon in the top-right corner to switch between light and dark themes.
 - **Animation Controls**: Click the play/pause icon to access animation settings:
   - Adjust the animation intensity using the slider
@@ -56,9 +56,11 @@ Make sure you have [Node.js](https://nodejs.org/) and npm installed on your mach
    git clone https://github.com/amessbee/timer.git
    ```
 2. Install NPM packages
+
 ```sh
 npm install
 ```
+
 3. Run the app in the development mode. Open http://localhost:3000 to view it in your browser. For a demonstration view the output at: https://amessbee.github.io/timer/
 
 ```sh
@@ -120,6 +122,7 @@ There are several ways you can contribute to the project:
 ### Feature Requests
 
 When requesting new features, please provide:
+
 - Clear description of the feature
 - Use cases for the feature
 - Any visual mockups (if applicable)
