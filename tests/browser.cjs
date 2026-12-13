@@ -31,9 +31,11 @@ async function check(engine, origin) {
     await button("Start").waitFor();
     for (const [width,height] of [[360,740],[768,1024],[1024,768],[1366,768],[1920,1080]]) {
       await page.setViewportSize({width,height});
-      const fits = await page.locator(".digits").evaluate(el =>
-        el.scrollWidth <= el.clientWidth+1 && document.documentElement.scrollWidth <= innerWidth+1);
-      assert.ok(fits,"Setup overflow at " + width);
+      const sizes = await page.locator(".digits").evaluate(el => ({
+        text: el.scrollWidth, box: el.clientWidth, page: document.documentElement.scrollWidth
+      }));
+      assert.ok(sizes.text <= sizes.box+1 && sizes.page <= width+1,
+        engine.name() + " setup overflow at " + width + " " + JSON.stringify(sizes));
     }
     await button(/Edit duration/).click();
     const input = page.getByRole("textbox");
