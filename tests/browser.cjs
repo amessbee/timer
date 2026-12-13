@@ -31,6 +31,11 @@ async function check(engine, origin) {
     await button("Start").waitFor();
     for (const [width,height] of [[360,740],[768,1024],[1024,768],[1366,768],[1920,1080]]) {
       await page.setViewportSize({width,height});
+      const outside = await page.locator("button").evaluateAll(buttons => buttons.filter(button => {
+        const box = button.getBoundingClientRect();
+        return box.left < -1 || box.right > innerWidth + 1;
+      }).map(button => button.getAttribute("aria-label") || button.textContent));
+      assert.deepEqual(outside, [], engine.name() + " controls beyond viewport at " + width + ": " + outside);
       const sizes = await page.locator(".digits").evaluate(el => ({
         text: el.scrollWidth, box: el.clientWidth, page: document.documentElement.scrollWidth
       }));

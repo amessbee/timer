@@ -92,3 +92,8 @@
   .timer .digits,.timer .track div { transition:color .65s }
 }
 .timer-notices { position:absolute; top:0; left:0; right:0; z-index:2; font-weight:600; background:var(--bg); }
+
+/* Keep browser-specific focus and text overhang inside the projection area. */
+.timer { overflow-x: clip; }
+.timer .toolbar, .timer nav, .timer footer, .timer .stage { min-width: 0; }
+.timer small { white-space: normal; overflow-wrap: anywhere; }
