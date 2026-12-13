@@ -3,7 +3,7 @@
   --line:#d5dfde; --accent:#006f61; --tint:#def2eb;
   --amber:#906000; --orange:#b34c0a; --red:#bf2437;
   background:var(--bg); color:var(--ink); min-height:100vh; min-height:100dvh;
-  display:grid; grid-template-rows:auto 1fr auto; position:relative;
+  display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto 1fr auto; position:relative;
   font-family:system-ui,sans-serif; text-align:center; line-height:1.25;
   font-variant-numeric:tabular-nums;
 }
@@ -37,12 +37,12 @@
 .timer .heading,.timer .digits { padding:0; border:none; background:transparent; color:var(--ink); text-align:center; max-width:100%; }
 .timer .heading svg { width:.6em; color:var(--muted) }
 .timer .digits {
-  display:block; margin:1.5vh auto 3vh; font-family:Arial,sans-serif; font-weight:700;
+  display:block; width:100%; box-sizing:border-box; margin:1.5vh auto 3vh; font-family:Arial,sans-serif; font-weight:700;
   line-height:1.06; font-size:min(18vw,29vh); letter-spacing:-.035em; white-space:nowrap;
 }
-.timer.exam .digits { font-size:min(21vw,42vh); margin:1vh auto }
-.timer.short .digits:not(input) { font-size:min(32vw,36vh) }
-.timer.short.exam .digits { font-size:min(34vw,45vh) }
+.timer.exam .digits { font-size:min(19.5vw,42vh); margin:1vh auto }
+.timer.short .digits:not(input) { font-size:min(31vw,36vh) }
+.timer.short.exam .digits { font-size:min(31vw,45vh) }
 .timer input.digits { width:96vw; font-size:min(18vw,30vh) }
 .timer .times,.timer .groups,.timer .actions,.timer .presets { justify-content:center }
 .timer .times { color:var(--muted); gap:4vw; font-size:clamp(18px,3.5vmin,64px) }
@@ -91,3 +91,9 @@
 @media(prefers-reduced-motion:no-preference) {
   .timer .digits,.timer .track div { transition:color .65s }
 }
+.timer-notices { position:absolute; top:0; left:0; right:0; z-index:2; font-weight:600; background:var(--bg); }
+
+/* Keep browser-specific focus and text overhang inside the projection area. */
+.timer { overflow-x: clip; }
+.timer .toolbar, .timer nav, .timer footer, .timer .stage { min-width: 0; }
+.timer small { white-space: normal; overflow-wrap: anywhere; }

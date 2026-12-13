@@ -19,10 +19,14 @@
   "scripts": {
     "start": "react-scripts start",
     "build": "react-scripts build",
-    "predeploy": "npm run build",
+    "predeploy": "npm run verify",
     "deploy": "gh-pages -d build",
     "test": "react-scripts test",
-    "eject": "react-scripts eject"
+    "eject": "react-scripts eject",
+    "test:ci": "react-scripts test --watchAll=false --watchman=false --runInBand --coverage --collectCoverageFrom=src/useExamTimer.js --collectCoverageFrom=src/ExamTimerClock.js --collectCoverageFrom=src/useWakeLock.js",
+    "test:browser": "node tests/browser.cjs",
+    "test:offline": "node tests/offline.cjs",
+    "verify": "eslint src && npm run test:ci && npm run build && npm run test:offline && npm run test:browser"
   },
   "eslintConfig": {
     "extends": [
@@ -47,6 +51,29 @@
     "autoprefixer": "^10.4.20",
     "gh-pages": "^6.3.0",
     "postcss": "^8.4.47",
-    "tailwindcss": "^3.4.13"
+    "tailwindcss": "^3.4.13",
+    "playwright": "1.62.1"
+  },
+  "jest": {
+    "coverageThreshold": {
+      "./src/useExamTimer.js": {
+        "lines": 100,
+        "branches": 95,
+        "functions": 100,
+        "statements": 98
+      },
+      "./src/ExamTimerClock.js": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 85,
+        "statements": 90
+      },
+      "./src/useWakeLock.js": {
+        "lines": 95,
+        "branches": 85,
+        "functions": 90,
+        "statements": 95
+      }
+    }
   }
 }
