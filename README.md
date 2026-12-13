@@ -23,7 +23,7 @@ The Exam Timer app offers several interactive features to customize your experie
 ### Timer Controls
 
 - **Preset Durations**: Click on any of the preset duration buttons (15, 30, 60, 90, 100, 120, 150, or 180 minutes) to quickly set the timer.
-- **Custom Timer**: Double-click on the timer display to manually enter a custom time in HH:MM:SS format.
+- **Custom Timer**: Double-click the timer or focus it and press Enter. Enter a positive HH:MM:SS duration. Press Enter to save or Escape to cancel. The title supports the same keyboard controls.
 - **Start/Pause/Stop/Reset**: Use the control buttons at the bottom to manage the timer.
 - **Add Time**: Click the "+" icon in the top-right corner to add 5 minutes to the current timer.
 
@@ -43,7 +43,13 @@ The Exam Timer app offers several interactive features to customize your experie
 
 ### Persistence
 
-The timer state is automatically saved, so if you accidentally close the browser or refresh the page, your timer will continue to run in the background.
+The timer saves its deadline locally. Reopening the page in the same browser accounts for elapsed time, including extensions. Paused exams stay frozen. Stop and Reset ask for confirmation during an exam. When seconds are hidden, the display rounds up until time expires.
+
+Older saved sessions lack the original duration and cannot be restored reliably. Finish any active exam before upgrading.
+
+### Optional visitor counter
+
+The app runs without Firebase. To enable the counter, supply your Firebase web configuration through the REACT_APP_FIREBASE_* variables in src/VisitorCounter.js at build time.
 
 ### Prerequisites
 

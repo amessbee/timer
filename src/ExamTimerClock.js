@@ -11,17 +11,27 @@ import {
   EyeSlashIcon,
   SpeakerWaveIcon,
 } from "@heroicons/react/24/solid";
-// import DotsAnimation from './DotsAnimation';
+import useExamTimer from "./useExamTimer";
 import RadialWaveAnimation from "./RadialWaveAnimation";
 import VisitorCounter from "./VisitorCounter";
 
 const ExamTimerClock = ({ durationInMinutes = 60 }) => {
-  const [timeRemaining, setTimeRemaining] = useState(durationInMinutes * 60);
-  const [isRunning, setIsRunning] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
+  const { isRunning, isPaused, timeRemaining, configure, startTimer,
+    pauseTimer, resetTimer, addFiveMinutes } = useExamTimer(durationInMinutes);
   const [heading, setHeading] = useState("Exam Timer");
-  const [isEditingHeading, setIsEditingHeading] = useState(false);
-  const [isEditingTime, setIsEditingTime] = useState(false);
+  const [editor, setEditor] = useState(null);
+  const titleButton = useRef(null);
+  const timeButton = useRef(null);
+  const animationButton = useRef(null);
+  const returnFocus = useRef(null);
+
+  useEffect(() => {
+    if (!editor && returnFocus.current) {
+      returnFocus.current.current?.focus();
+      returnFocus.current = null;
+    }
+  }, [editor]);
+
   const [theme, setTheme] = useState(
     () => localStorage.getItem("theme") || "light",
   );
@@ -29,12 +39,7 @@ const ExamTimerClock = ({ durationInMinutes = 60 }) => {
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [isHidden, setIsHidden] = useState(false);
   const [animationIntensity, setAnimationIntensity] = useState(10); // 0-100 scale
-  const [startTime, setStartTime] = useState(null);
-  const [showSeconds, setShowSeconds] = useState(true); // New state for seconds display
-
-  const originalDuration = useRef(durationInMinutes * 60);
-  const intervalRef = useRef(null);
-  const pausedTimeRef = useRef(null);
+  const [showSeconds, setShowSeconds] = useState(true);
 
   // Animation control popup state
   const [showAnimationControls, setShowAnimationControls] = useState(false);
@@ -42,39 +47,10 @@ const ExamTimerClock = ({ durationInMinutes = 60 }) => {
   // Preset durations in minutes
   const presetDurations = [15, 30, 60, 90, 100, 120, 150, 180];
 
-  const setPresetDuration = (minutes) => {
-    if (isRunning || isPaused) {
-      if (window.confirm("Changing duration will reset the timer. Continue?")) {
-        clearInterval(intervalRef.current);
-        setIsRunning(false);
-        setIsPaused(false);
-        setTimeRemaining(minutes * 60);
-        originalDuration.current = minutes * 60;
-        pausedTimeRef.current = null;
-      }
-    } else {
-      setTimeRemaining(minutes * 60);
-      originalDuration.current = minutes * 60;
-    }
-  };
-
   const toggleTheme = () => {
     const newTheme = theme === "light" ? "dark" : "light";
     setTheme(newTheme);
     localStorage.setItem("theme", newTheme);
-  };
-
-  // const toggleAnimations = () => {
-  //   setAnimationsEnabled((prev) => !prev);
-  // };
-
-  const addFiveMinutes = () => {
-    if (window.confirm("Do you want to add 5 minutes to the timer?")) {
-      setTimeRemaining((prevTime) => prevTime + 5 * 60);
-      if (isRunning) {
-        pausedTimeRef.current = Date.now() + (timeRemaining + 5 * 60) * 1000;
-      }
-    }
   };
 
   const toggleFullScreen = () => {
@@ -90,128 +66,11 @@ const ExamTimerClock = ({ durationInMinutes = 60 }) => {
   };
 
   useEffect(() => {
-    // Load saved state on mount
-    const savedState = JSON.parse(localStorage.getItem("timerState") || "null");
-
-    if (savedState) {
-      const { startTime, remainingTime, wasRunning } = savedState;
-
-      if (wasRunning && startTime) {
-        // Calculate elapsed time since last save
-        const elapsedSinceClose = Math.floor((Date.now() - startTime) / 1000);
-        const newRemainingTime = Math.max(
-          originalDuration.current - elapsedSinceClose,
-          0,
-        );
-
-        setTimeRemaining(newRemainingTime);
-        setIsRunning(true);
-        setStartTime(startTime);
-      } else {
-        // Timer was paused
-        setTimeRemaining(remainingTime);
-        setIsRunning(wasRunning);
-      }
-    }
-  }, []);
-  // Modify your existing timer start/pause logic
-  // const toggleTimer = () => {
-  //   if (!isRunning) {
-  //     // Starting timer
-  //     const now = Date.now();
-  //     setStartTime(now);
-  //     setIsRunning(true);
-  //     setIsPaused(false);
-
-  //     localStorage.setItem('timerState', JSON.stringify({
-  //       startTime: now,
-  //       remainingTime: timeRemaining,
-  //       wasRunning: true
-  //     }));
-  //   } else {
-  //     // Pausing timer
-  //     setIsRunning(false);
-  //     setIsPaused(true);
-  //     setStartTime(null); // Reset startTime on pause
-
-  //     localStorage.setItem('timerState', JSON.stringify({
-  //       startTime: null,
-  //       remainingTime: timeRemaining,
-  //       wasRunning: false
-  //     }));
-  //   }
-  // };
-
-  // Add cleanup when timer ends
-  useEffect(() => {
-    if (timeRemaining === 0) {
-      localStorage.removeItem("timerState");
-    }
-  }, [timeRemaining]);
-
-  // Add cleanup on component unmount
-  useEffect(() => {
-    return () => {
-      if (isRunning) {
-        localStorage.setItem(
-          "timerState",
-          JSON.stringify({
-            startTime: startTime,
-            remainingTime: timeRemaining,
-            wasRunning: isRunning,
-          }),
-        );
-      }
-    };
-  }, [isRunning, startTime, timeRemaining]);
-
-  // Update the timer tick effect
-  useEffect(() => {
-    if (isRunning) {
-      // Set initial startTime if not set
-      if (!startTime) {
-        setStartTime(Date.now());
-      }
-
-      intervalRef.current = setInterval(() => {
-        setTimeRemaining((prev) => {
-          const now = Date.now();
-          const elapsed = Math.floor((now - startTime) / 1000);
-          const newTime = Math.max(originalDuration.current - elapsed, 0);
-
-          // Save state on each tick
-          localStorage.setItem(
-            "timerState",
-            JSON.stringify({
-              startTime: startTime,
-              remainingTime: newTime,
-              wasRunning: true,
-            }),
-          );
-
-          if (newTime === 0) {
-            clearInterval(intervalRef.current);
-            localStorage.removeItem("timerState");
-          }
-          return newTime;
-        });
-      }, 1000);
-    } else {
-      clearInterval(intervalRef.current);
-    }
-
-    return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-      }
-    };
-  }, [isRunning, startTime]);
-
-  useEffect(() => {
     const handleClickOutside = (event) => {
       if (
         animationControlsRef.current &&
-        !animationControlsRef.current.contains(event.target)
+        !animationControlsRef.current.contains(event.target) &&
+        !animationButton.current?.contains(event.target)
       ) {
         setShowAnimationControls(false);
       }
@@ -234,70 +93,12 @@ const ExamTimerClock = ({ durationInMinutes = 60 }) => {
       theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-100 text-black";
   }, [theme]);
 
-  const startTimer = () => {
-    if (!isRunning) {
-      const now = Date.now();
-      setIsRunning(true);
-      setIsPaused(false);
-
-      // If resuming from pause, use remaining time
-      // If starting fresh, use original duration
-      const timeToUse = isPaused ? timeRemaining : originalDuration.current;
-
-      setStartTime(now - (originalDuration.current - timeToUse) * 1000);
-
-      localStorage.setItem(
-        "timerState",
-        JSON.stringify({
-          startTime: now,
-          remainingTime: timeToUse,
-          wasRunning: true,
-        }),
-      );
-    }
-  };
-
-  const pauseTimer = () => {
-    if (isRunning) {
-      clearInterval(intervalRef.current);
-      setIsRunning(false);
-      setIsPaused(true);
-
-      // Store current remaining time
-      localStorage.setItem(
-        "timerState",
-        JSON.stringify({
-          startTime: null,
-          remainingTime: timeRemaining,
-          wasRunning: false,
-        }),
-      );
-    }
-  };
-
-  const stopTimer = () => {
-    clearInterval(intervalRef.current);
-    setIsRunning(false);
-    setIsPaused(false);
-    setTimeRemaining(originalDuration.current);
-    pausedTimeRef.current = null;
-  };
-
-  const resetTimer = () => {
-    clearInterval(intervalRef.current);
-    setIsRunning(false);
-    setIsPaused(false);
-    setTimeRemaining(originalDuration.current);
-    setStartTime(null);
-    pausedTimeRef.current = null;
-    localStorage.removeItem("timerState");
-  };
-
-  const formatTime = (seconds) => {
+  const formatTime = (seconds, full = showSeconds) => {
+    if (!full) seconds = Math.ceil(seconds / 60) * 60;
     const hours = Math.floor(seconds / 3600);
     const minutes = Math.floor((seconds % 3600) / 60);
     const remainingSeconds = seconds % 60;
-    if (showSeconds) {
+    if (full) {
       return `${hours.toString().padStart(2, "0")}:${minutes
         .toString()
         .padStart(2, "0")}:${remainingSeconds.toString().padStart(2, "0")}`;
@@ -308,29 +109,59 @@ const ExamTimerClock = ({ durationInMinutes = 60 }) => {
     }
   };
 
-  // Add this helper function
-  const parseTimeInput = (input) => {
-    // Remove any non-digit characters
-    const cleanInput = input.replace(/[^\d]/g, "");
-
-    if (cleanInput.length === 0) return 0;
-
-    // Convert HH:MM:SS format to seconds
-    let seconds = 0;
-    if (cleanInput.length <= 2) {
-      seconds = parseInt(cleanInput);
-    } else if (cleanInput.length <= 4) {
-      seconds =
-        parseInt(cleanInput.slice(-2)) + parseInt(cleanInput.slice(0, -2)) * 60;
-    } else {
-      seconds =
-        parseInt(cleanInput.slice(-2)) +
-        parseInt(cleanInput.slice(-4, -2)) * 60 +
-        parseInt(cleanInput.slice(0, -4)) * 3600;
+  function editField(field) {
+    const title = field === "title";
+    const label = title ? "Edit exam title" : "Edit duration (HH:MM:SS)";
+    const display = title ? heading : formatTime(timeRemaining);
+    const ref = title ? titleButton : timeButton;
+    const style = title ? "text-5xl font-bold mb-8" :
+      "text-[8rem] sm:text-[10rem] md:text-[12rem] font-mono p-8 rounded-lg shadow-lg";
+    if (editor?.field !== field) {
+      const open = () => {
+        const value = title ? heading : formatTime(timeRemaining, true);
+        setEditor({ field, value, initial: value });
+      };
+      return (
+        <button ref={ref} className={style} aria-label={label + ", " + display}
+          title={label} onDoubleClick={open}
+          onClick={(event) => { if (event.detail === 0) open(); }}>
+          {display}
+        </button>
+      );
     }
-
-    return seconds;
-  };
+    const close = (save, focus) => {
+      if (save && title) setHeading(editor.value.trim() || heading);
+      if (save && !title) {
+        if (!/^\d{2}:[0-5]\d:[0-5]\d$/.test(editor.value) || editor.value === "00:00:00") {
+          if (focus) {
+            setEditor({ ...editor, error: true });
+            return;
+          }
+        } else if (editor.value !== editor.initial) {
+          const [h, m, sec] = editor.value.split(":").map(Number);
+          configure(h * 3600 + m * 60 + sec);
+        }
+      }
+      if (focus) returnFocus.current = ref;
+      setEditor(null);
+    };
+    return (
+      <>
+        <input autoFocus aria-label={label} value={editor.value}
+          className={style + " max-w-full bg-transparent text-center"}
+          onFocus={(event) => event.target.select()}
+          onChange={(event) => setEditor({ ...editor, value: event.target.value, error: false })}
+          onBlur={() => close(true, false)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === "Escape") {
+              event.preventDefault();
+              close(event.key === "Enter", true);
+            }
+          }} />
+        {editor.error && <span role="alert">Enter a positive duration as HH:MM:SS.</span>}
+      </>
+    );
+  }
 
   // Custom icons for seconds toggle
   const SecondsIcon = ({ className }) => (
@@ -395,19 +226,19 @@ const ExamTimerClock = ({ durationInMinutes = 60 }) => {
         <RadialWaveAnimation animationIntensity={animationIntensity} />
       )}
 
-      <div className="absolute top-4 right-4 cursor-pointer">
+      <div className="absolute top-4 right-4 flex flex-col items-center">
         {/* Previous icons */}
-        <div onClick={toggleTheme}>
+        <button aria-label="Switch theme" aria-pressed={theme === "dark"} onClick={toggleTheme}>
           {theme === "light" ? (
             <MoonIcon className="w-8 h-8 text-gray-800 hover:text-gray-600" />
           ) : (
             <SunIcon className="w-8 h-8 text-yellow-400 hover:text-yellow-200" />
           )}
-        </div>
+        </button>
 
         {/* Toggle seconds display */}
         <div className="mt-4">
-          <div
+          <button aria-label="Toggle seconds" aria-pressed={showSeconds}
             onClick={() => setShowSeconds((prev) => !prev)}
             className={`w-8 h-8 hover:text-gray-600 transition`}
             title={showSeconds ? "Hide Seconds" : "Show Seconds"}
@@ -417,12 +248,12 @@ const ExamTimerClock = ({ durationInMinutes = 60 }) => {
             ) : (
               <SecondsOffIcon className="w-6 h-6" />
             )}
-          </div>
+          </button>
         </div>
 
         {/* Animation controls with popup */}
         <div className="relative mt-4">
-          <div
+          <button aria-label="Animation settings" ref={animationButton} aria-expanded={showAnimationControls}
             onClick={() => setShowAnimationControls(!showAnimationControls)}
             // onMouseEnter={() => setShowAnimationControls(true)}
             className="relative"
@@ -432,12 +263,18 @@ const ExamTimerClock = ({ durationInMinutes = 60 }) => {
             ) : (
               <PlayIcon className="w-8 h-8 text-green-500 hover:text-green-400" />
             )}
-          </div>
+          </button>
 
           {/* Animation Controls Popup */}
           {showAnimationControls && (
             <div
               ref={animationControlsRef}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  setShowAnimationControls(false);
+                  animationButton.current.focus();
+                }
+              }}
               className={`absolute right-10 top-0 p-4 rounded-lg shadow-lg z-50 w-64
                 ${theme === "dark" ? "bg-gray-800" : "bg-white"}`}
             >
@@ -448,7 +285,7 @@ const ExamTimerClock = ({ durationInMinutes = 60 }) => {
 
               <div className="flex items-center space-x-2">
                 <input
-                  type="range"
+                  type="range" aria-label="Animation intensity"
                   min="0"
                   max="100"
                   value={animationIntensity}
@@ -495,11 +332,11 @@ const ExamTimerClock = ({ durationInMinutes = 60 }) => {
         </div>
 
         {/* Rest of the icons */}
-        <div onClick={addFiveMinutes} className="mt-4">
+        <button aria-label="Add five minutes"  onClick={addFiveMinutes} className="mt-4">
           <PlusCircleIcon className="w-8 h-8 text-blue-500 hover:text-blue-400" />
-        </div>
+        </button>
 
-        <div onClick={toggleFullScreen} className="mt-4">
+        <button aria-label="Toggle fullscreen" aria-pressed={isFullScreen} onClick={toggleFullScreen} className="mt-4">
           {isFullScreen ? (
             <ArrowsPointingInIcon
               className={`w-8 h-8 cursor-pointer ${theme === "dark" ? "text-gray-200 hover:text-gray-400" : "text-gray-800 hover:text-gray-600"}`}
@@ -509,43 +346,27 @@ const ExamTimerClock = ({ durationInMinutes = 60 }) => {
               className={`w-8 h-8 cursor-pointer ${theme === "dark" ? "text-gray-200 hover:text-gray-400" : "text-gray-800 hover:text-gray-600"}`}
             />
           )}
-        </div>
+        </button>
 
-        <div onClick={toggleVisibility} className="mt-4">
+        <button aria-label="Hide timer" aria-pressed={isHidden} onClick={toggleVisibility} className="mt-4">
           {isHidden ? (
             <EyeSlashIcon className="w-8 h-8 text-red-500 hover:text-red-400 cursor-pointer" />
           ) : (
             <EyeIcon className="w-8 h-8 text-green-500 hover:text-green-400 cursor-pointer" />
           )}
-        </div>
+        </button>
       </div>
 
       {!isHidden && (
         <>
-          {isEditingHeading ? (
-            <input
-              type="text"
-              value={heading}
-              onChange={(e) => setHeading(e.target.value)}
-              onBlur={() => setIsEditingHeading(false)}
-              autoFocus
-              className="text-5xl font-bold mb-8 bg-transparent outline-none text-center"
-            />
-          ) : (
-            <h1
-              className="text-5xl font-bold mb-8 cursor-pointer"
-              onDoubleClick={() => setIsEditingHeading(true)}
-            >
-              {heading}
-            </h1>
-          )}
+          <h1>{editField("title")}</h1>
 
           {/* Preset Duration Buttons */}
           <div className="flex flex-wrap justify-center gap-2 mb-8 max-w-4xl px-4">
             {presetDurations.map((duration) => (
               <button
                 key={duration}
-                onClick={() => setPresetDuration(duration)}
+                onClick={() => configure(duration * 60)}
                 className={`px-4 py-2 rounded-lg text-white transition-colors
                   ${
                     timeRemaining === duration * 60
@@ -560,38 +381,12 @@ const ExamTimerClock = ({ durationInMinutes = 60 }) => {
             ))}
           </div>
 
-          {/* Update the time edit input component */}
-          {isEditingTime ? (
-            <input
-              type="text"
-              value={formatTime(timeRemaining)}
-              onChange={(e) => {
-                const newSeconds = parseTimeInput(e.target.value);
-                if (!isNaN(newSeconds)) {
-                  setTimeRemaining(newSeconds);
-                }
-              }}
-              onBlur={() => setIsEditingTime(false)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setIsEditingTime(false);
-                }
-              }}
-              autoFocus
-              className="text-[8rem] sm:text-[10rem] md:text-[12rem] font-mono p-8 rounded-lg shadow-lg bg-transparent outline-none text-center"
-            />
-          ) : (
-            <div
-              className="text-[8rem] sm:text-[10rem] md:text-[12rem] font-mono p-8 rounded-lg shadow-lg cursor-pointer"
-              onDoubleClick={() => setIsEditingTime(true)}
-            >
-              {formatTime(timeRemaining)}
-            </div>
-          )}
-
-          {timeRemaining === 0 && (
-            <p className="mt-8 text-4xl font-bold text-red-600">Time's up!</p>
-          )}
+          {editField("time")}
+          <div role="status">
+            {timeRemaining === 0 && (
+              <p className="mt-8 text-4xl font-bold text-red-600">Time's up!</p>
+            )}
+          </div>
 
           <div className="mt-8 flex flex-wrap justify-center gap-4">
             <button
@@ -617,9 +412,9 @@ const ExamTimerClock = ({ durationInMinutes = 60 }) => {
               Pause
             </button>
             <button
-              onClick={stopTimer}
+              onClick={() => resetTimer("Stopping")}
               disabled={!isRunning && !isPaused}
-              className={`px-6 py-3 tex t-white rounded-lg shadow ${
+              className={`px-6 py-3 text-white rounded-lg shadow ${
                 !isRunning && !isPaused
                   ? "bg-gray-500 cursor-not-allowed"
                   : "bg-red-500 hover:bg-red-600"
@@ -628,7 +423,7 @@ const ExamTimerClock = ({ durationInMinutes = 60 }) => {
               Stop
             </button>
             <button
-              onClick={resetTimer}
+              onClick={() => resetTimer("Resetting")}
               className="px-6 py-3 bg-blue-500 text-white rounded-lg shadow hover:bg-blue-600"
             >
               Reset

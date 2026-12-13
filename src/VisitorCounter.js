@@ -2,14 +2,23 @@
 import { initializeApp } from "firebase/app";
 import { getDatabase, ref, onValue, runTransaction } from "firebase/database";
 import { useState, useEffect } from "react";
-import { firebaseConfig } from "./secrets"; // Ensure this file exports your Firebase config
+
+const firebaseConfig = {
+  apiKey: process.env.REACT_APP_FIREBASE_API_KEY,
+  authDomain: process.env.REACT_APP_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.REACT_APP_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.REACT_APP_FIREBASE_STORAGE_BUCKET,
+  databaseURL: process.env.REACT_APP_FIREBASE_DATABASE_URL,
+  messagingSenderId: process.env.REACT_APP_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.REACT_APP_FIREBASE_APP_ID,
+  measurementId: process.env.REACT_APP_FIREBASE_MEASUREMENT_ID,
+};
 
 const VisitorCounter = () => {
   const [count, setCount] = useState(0); // State to hold the visitor count
-  const [error, setError] = useState(null); // State to hold any error messages
 
   useEffect(() => {
-    // Initialize Firebase
+    if (!firebaseConfig.databaseURL && !firebaseConfig.projectId) return;
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
     const visitsRef = ref(db, "visits");
@@ -24,7 +33,6 @@ const VisitorCounter = () => {
         sessionStorage.setItem('hasVisited', 'true');
       } catch (err) {
         console.error("Transaction failed: ", err);
-        setError("Failed to increment visitor count.");
       }
     };
 
@@ -40,7 +48,6 @@ const VisitorCounter = () => {
       setCount(data);
     }, (error) => {
       console.error("Error fetching visits: ", error);
-      setError("Failed to fetch visitor count.");
     });
 
     // Cleanup the listener when the component unmounts
