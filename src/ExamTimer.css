@@ -91,3 +91,4 @@
 @media(prefers-reduced-motion:no-preference) {
   .timer .digits,.timer .track div { transition:color .65s }
 }
+.timer-notices { position:absolute; top:0; left:0; right:0; z-index:2; font-weight:600; background:var(--bg); }

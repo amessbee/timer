@@ -5,7 +5,7 @@ import {
   PencilSquareIcon, AdjustmentsHorizontalIcon, ClockIcon, MegaphoneIcon,
   PlusIcon, XMarkIcon, BookmarkIcon, SparklesIcon, StopIcon, ArrowPathIcon,
 } from "@heroicons/react/24/outline";
-import useExamTimer, { validMinutes } from "./useExamTimer";
+import useExamTimer, { validGroups, validMinutes } from "./useExamTimer";
 import useWakeLock from "./useWakeLock";
 import RadialWaveAnimation from "./RadialWaveAnimation";
 import VisitorCounter from "./VisitorCounter";
@@ -21,9 +21,25 @@ const defaults = {
   overtime: false, animations: false, intensity: 10, warnings: [15, 5, 1],
 };
 
-function useSaved(key, fallback) {
+function validPreferences(p) {
+  return p && typeof p.title === "string" && p.title.trim() &&
+    ["dark", "seconds", "clock", "awake", "overtime", "animations"].every(k => typeof p[k] === "boolean") &&
+    Number.isInteger(p.intensity) && p.intensity >= 1 && p.intensity <= 100 &&
+    Array.isArray(p.warnings) && [0, 3].includes(p.warnings.length) &&
+    p.warnings.every((n, i) => validMinutes(n) && (!i || n < p.warnings[i - 1]));
+}
+
+function validTemplate(item) {
+  return item && typeof item.name === "string" && validPreferences(item.prefs) &&
+    validGroups(item.groups) && Number.isSafeInteger(item.left) && item.left > 0;
+}
+
+function useSaved(key, fallback, validate) {
   const [value, set] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+    try {
+      const saved = JSON.parse(localStorage.getItem(key));
+      return validate(saved) ? saved : fallback;
+    }
     catch { return fallback; }
   });
   useEffect(() => {
@@ -68,10 +84,10 @@ function Sheet({ title, close, children }) {
 }
 
 export default function ExamTimerClock({ durationInMinutes = 90 }) {
-  const [prefs, save] = useSaved("exam.preferences", defaults);
-  const [templates, store] = useSaved("exam.templates", []);
+  const [prefs, save] = useSaved("exam.preferences", defaults, validPreferences);
+  const [templates, store] = useSaved("exam.templates", [], items => Array.isArray(items) && items.every(validTemplate));
   const [message, announce] = useState("");
-  const [locked, lock] = useSaved("exam.lock", false);
+  const [locked, lock] = useSaved("exam.lock", false, value => typeof value === "boolean");
   const [blank, hide] = useState(false);
   const [quiet, conceal] = useState(false);
   const [panel, show] = useState("");
@@ -156,7 +172,10 @@ export default function ExamTimerClock({ durationInMinutes = 90 }) {
 
   useEffect(() => {
     if (!active) lock(false);
-    if (finished) hide(false);
+    if (finished) {
+      hide(false);
+      show(current => current === "Adjust time" ? "" : current);
+    }
   }, [active, finished, lock]);
 
   function editable(field) {
@@ -177,19 +196,22 @@ export default function ExamTimerClock({ durationInMinutes = 90 }) {
       if (!cancel && title) update("title", input.trim() || prefs.title);
       if (!cancel && !title) {
         if (!/^\d{2}:[0-5]\d:[0-5]\d$/.test(input) || input === "00:00:00") {
-          if (focus) { error(true); return; }
+          error(true);
+          if (focus) timeRef.current?.focus();
+          return;
         } else {
           const [h, m, s] = input.split(":").map(Number);
           t.configure(h * 3600 + m * 60 + s);
         }
       }
+      error(false);
       pendingEdit.current = null;
       edit("");
       if (focus) restoreFocus.current = ref;
     }
     return <>
 
-      <input autoFocus aria-label={label} className={style} maxLength={title ? 70 : 8}
+      <input ref={ref} autoFocus aria-label={label} aria-invalid={invalid} className={style} maxLength={title ? 70 : 8}
         defaultValue={title ? value : digits(left)} onFocus={e => e.target.select()}
         onBlur={e => finish(e.target.value, false, false)}
         onKeyDown={e => {
@@ -219,7 +241,7 @@ export default function ExamTimerClock({ durationInMinutes = 90 }) {
       <div className="brand"><ClockIcon />{phase}</div>
       {locked ? <Tool label="Unlock controls" icon={LockClosedIcon} onClick={() => lock(false)}>Unlock</Tool> :
         <nav aria-label="Display controls">
-          {!exam && <Tool label="Templates" icon={BookmarkIcon} onClick={open("Templates")}>Templates</Tool>}
+          {!exam && <Tool disabled={invalid} label="Templates" icon={BookmarkIcon} onClick={open("Templates")}>Templates</Tool>}
           {active && !blank && <Tool label="Lock controls" icon={LockOpenIcon} onClick={() => lock(true)} />}
           <Tool label="Announcement" icon={MegaphoneIcon} onClick={open("Announcement")} />
           <Tool label="Toggle seconds" aria-pressed={prefs.seconds} onClick={() => toggle("seconds")}>:59</Tool>
@@ -227,11 +249,15 @@ export default function ExamTimerClock({ durationInMinutes = 90 }) {
           <Tool label="Hide timer" aria-pressed={blank} icon={blank ? EyeSlashIcon : EyeIcon} onClick={() => hide(!blank)} />
           <Tool label="Animation settings" icon={SparklesIcon} onClick={open("Animation")} />
           <Tool label="Display settings" icon={AdjustmentsHorizontalIcon} onClick={open("Settings")} />
-          <Tool label="Toggle fullscreen" icon={full ? ArrowsPointingInIcon : ArrowsPointingOutIcon}
+          <Tool label="Toggle fullscreen" aria-pressed={full} icon={full ? ArrowsPointingInIcon : ArrowsPointingOutIcon}
             onClick={fullscreen} />
         </nav>}
     </header>
-    {notice && <p role="alert">{notice}</p>}
+    <div className="timer-notices">
+      {notice && <p role="alert">{notice}</p>}
+      {t.saveFailed ? <p role="alert">Cannot save this exam. Keep this tab open.</p> :
+        t.recoveryFailed && <p role="alert">Saved exam could not be restored. Check the duration before starting.</p>}
+    </div>
     {!blank && <>
       <section className="stage">
         <h1>{exam ? prefs.title : editable("title")}</h1>
@@ -243,7 +269,7 @@ export default function ExamTimerClock({ durationInMinutes = 90 }) {
         {exam ? <div className={"digits " + severity(left)}>{display(left)}</div> : editable("time")}
         {!exam && <div className="presets">
           {[15,30,60,90,100,120,150,180].map(n =>
-            <button key={n} aria-pressed={left === n * 60} onClick={() => t.configure(n * 60)}>{n} min</button>)}
+            <button key={n} aria-pressed={left === n * 60} onClick={() => { pendingEdit.current = null; edit(""); error(false); t.configure(n * 60); }}>{n} min</button>)}
         </div>}
         {exam && <div className="times">
           {prefs.clock && <span>Now <strong>{wall.format(now)}</strong></span>}
@@ -258,18 +284,18 @@ export default function ExamTimerClock({ durationInMinutes = 90 }) {
       </section>
       {!locked && <footer aria-hidden={controls}>
         <div className="actions">
-          {!exam && <Tool label="Extra time groups" icon={PlusIcon} onClick={open("Extra time")}>Extra time</Tool>}
+          {!exam && <Tool disabled={invalid} label="Extra time groups" icon={PlusIcon} onClick={open("Extra time")}>Extra time</Tool>}
           {isRunning ? <Tool label="Pause" icon={PauseIcon} className="primary" onClick={t.pauseTimer}>Pause</Tool> :
-            <Tool label={isPaused ? "Resume" : "Start"} icon={PlayIcon} className="primary" onClick={t.startTimer}>
+            <Tool disabled={invalid} label={isPaused ? "Resume" : "Start"} icon={PlayIcon} className="primary" onClick={t.startTimer}>
               {isPaused ? "Resume" : finished ? "Restart" : "Start exam"}</Tool>}
           {finished && <button disabled>Pause</button>}
           {active && <Tool label="Stop" icon={StopIcon} onClick={() => t.resetTimer("Stopping")} />}
           {exam && <Tool label="Reset" icon={ArrowPathIcon} onClick={() => t.resetTimer("Resetting")}>Reset</Tool>}
           {!finished && <>
             {active && <button onClick={() => t.adjust(1)}>+1</button>}
-            <Tool label="Add five minutes" onClick={() => t.adjust(5)}>+5 min</Tool>
+            <Tool disabled={invalid} label="Add five minutes" onClick={() => t.adjust(5)}>+5 min</Tool>
             {active && <button onClick={() => t.adjust(10)}>+10</button>}
-            <button onClick={open("Adjust time")}>Adjust</button>
+            <button disabled={invalid} onClick={open("Adjust time")}>Adjust</button>
           </>}
         </div>
         <small>{isRunning && prefs.awake && (awake ? "Screen awake · " : "Wake lock unavailable · ")}
