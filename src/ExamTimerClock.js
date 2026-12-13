@@ -1,448 +1,353 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
-  SunIcon,
-  MoonIcon,
-  PlayIcon,
-  PauseIcon,
-  PlusCircleIcon,
-  ArrowsPointingOutIcon,
-  ArrowsPointingInIcon,
-  EyeIcon,
-  EyeSlashIcon,
-  SpeakerWaveIcon,
-} from "@heroicons/react/24/solid";
-import useExamTimer from "./useExamTimer";
+  ArrowsPointingOutIcon, ArrowsPointingInIcon, EyeIcon, EyeSlashIcon,
+  MoonIcon, SunIcon, LockClosedIcon, LockOpenIcon, PlayIcon, PauseIcon,
+  PencilSquareIcon, AdjustmentsHorizontalIcon, ClockIcon, MegaphoneIcon,
+  PlusIcon, XMarkIcon, BookmarkIcon, SparklesIcon, StopIcon, ArrowPathIcon,
+} from "@heroicons/react/24/outline";
+import useExamTimer, { validMinutes } from "./useExamTimer";
+import useWakeLock from "./useWakeLock";
 import RadialWaveAnimation from "./RadialWaveAnimation";
 import VisitorCounter from "./VisitorCounter";
+import "./ExamTimer.css";
 
-const ExamTimerClock = ({ durationInMinutes = 60 }) => {
-  const { isRunning, isPaused, timeRemaining, configure, startTimer,
-    pauseTimer, resetTimer, addFiveMinutes } = useExamTimer(durationInMinutes);
-  const [heading, setHeading] = useState("Exam Timer");
-  const [editor, setEditor] = useState(null);
-  const titleButton = useRef(null);
-  const timeButton = useRef(null);
-  const animationButton = useRef(null);
-  const returnFocus = useRef(null);
+function legacyDarkMode() {
+  try { return localStorage.getItem("theme") === "dark"; }
+  catch { return false; }
+}
+
+const defaults = {
+  title: "Exam Timer", dark: legacyDarkMode(), seconds: true, clock: true, awake: true,
+  overtime: false, animations: false, intensity: 10, warnings: [15, 5, 1],
+};
+
+function useSaved(key, fallback) {
+  const [value, set] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+    catch { return fallback; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* memory only */ }
+  }, [key, value]);
+  return [value, set];
+}
+
+function digits(value, seconds = true) {
+  const t = seconds ? value : Math.ceil(value / 60) * 60;
+  const parts = [Math.floor(t / 3600), Math.floor(t / 60) % 60];
+  if (seconds) parts.push(t % 60);
+  return parts.map((n) => String(n).padStart(2, "0")).join(":");
+}
+
+const wall = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+function ending(time, now) {
+  const day = new Date(time);
+  return wall.format(day) + (day.toDateString() === new Date(now).toDateString()
+    ? " · " + day.toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
+}
+
+function Tool({ icon: Icon, label, children, ...props }) {
+  return <button type="button" aria-label={label} title={label} {...props}>
+    {Icon && <Icon aria-hidden="true" />}{children}
+  </button>;
+}
+
+function Sheet({ title, close, children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog.showModal) dialog.showModal();
+    else dialog.open = true;
+    return () => dialog.close?.();
+  }, []);
+  return <dialog ref={ref} aria-label={title} onCancel={close}
+    onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); close(); } }}>
+    <header><h2>{title}</h2><Tool label="Close" icon={XMarkIcon} onClick={close} /></header>
+    {children}
+  </dialog>;
+}
+
+export default function ExamTimerClock({ durationInMinutes = 90 }) {
+  const [prefs, save] = useSaved("exam.preferences", defaults);
+  const [templates, store] = useSaved("exam.templates", []);
+  const [message, announce] = useState("");
+  const [locked, lock] = useSaved("exam.lock", false);
+  const [blank, hide] = useState(false);
+  const [quiet, conceal] = useState(false);
+  const [panel, show] = useState("");
+  const [editing, edit] = useState("");
+  const [invalid, error] = useState(false);
+  const [full, setFull] = useState(false);
+  const [notice, notify] = useState("");
+  const pendingEdit = useRef(null);
+  const titleRef = useRef(null);
+  const timeRef = useRef(null);
+  const restoreFocus = useRef(null);
+  useEffect(() => {
+    if (!editing && restoreFocus.current) {
+      restoreFocus.current.current?.focus();
+      restoreFocus.current = null;
+    }
+  }, [editing]);
+  const lastTrigger = useRef(null);
+  const t = useExamTimer(durationInMinutes, prefs.overtime);
+  const awake = useWakeLock(t.isRunning && prefs.awake);
+  const { isPaused, isRunning, active, finished, groups, now, deadline } = t;
+  const exam = active || finished;
+  const left = t.seconds();
+  const update = (key, value) => save({ ...prefs, [key]: value });
+  const toggle = key => update(key, !prefs[key]);
+  const open = name => event => { lastTrigger.current = event.currentTarget; show(name); };
+  function close() { show(""); lastTrigger.current?.focus(); }
+  async function fullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+      notify("");
+    } catch { notify("Full screen is unavailable in this browser."); }
+  }
 
   useEffect(() => {
-    if (!editor && returnFocus.current) {
-      returnFocus.current.current?.focus();
-      returnFocus.current = null;
-    }
-  }, [editor]);
-
-  const [theme, setTheme] = useState(
-    () => localStorage.getItem("theme") || "light",
-  );
-  const [animationsEnabled, setAnimationsEnabled] = useState(true);
-  const [isFullScreen, setIsFullScreen] = useState(false);
-  const [isHidden, setIsHidden] = useState(false);
-  const [animationIntensity, setAnimationIntensity] = useState(10); // 0-100 scale
-  const [showSeconds, setShowSeconds] = useState(true);
-
-  // Animation control popup state
-  const [showAnimationControls, setShowAnimationControls] = useState(false);
-  const animationControlsRef = useRef(null);
-  // Preset durations in minutes
-  const presetDurations = [15, 30, 60, 90, 100, 120, 150, 180];
-
-  const toggleTheme = () => {
-    const newTheme = theme === "light" ? "dark" : "light";
-    setTheme(newTheme);
-    localStorage.setItem("theme", newTheme);
-  };
-
-  const toggleFullScreen = () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen();
-    } else if (document.exitFullscreen) {
-      document.exitFullscreen();
-    }
-  };
-
-  const toggleVisibility = () => {
-    setIsHidden((prev) => !prev);
-  };
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (
-        animationControlsRef.current &&
-        !animationControlsRef.current.contains(event.target) &&
-        !animationButton.current?.contains(event.target)
-      ) {
-        setShowAnimationControls(false);
-      }
-    };
-    const onFullScreenChange = () => {
-      setIsFullScreen(!!document.fullscreenElement);
-    };
-
-    // Add event listener
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("fullscreenchange", onFullScreenChange);
-    return () => {
-      document.removeEventListener("fullscreenchange", onFullScreenChange);
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
+    const sync = () => setFull(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
   }, []);
 
   useEffect(() => {
-    document.body.className =
-      theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-100 text-black";
-  }, [theme]);
+    conceal(false);
+    if (!isRunning || panel) return;
+    let timeout;
+    const reveal = event => {
+      if (event?.key?.toLowerCase() === "h") return;
+      clearTimeout(timeout);
+      conceal(false);
+      timeout = setTimeout(() => {
+        if (document.activeElement?.closest(".toolbar, footer")) document.activeElement.blur();
+        conceal(true);
+      }, 5000);
+    };
+    reveal();
+    const events = ["pointermove", "pointerdown", "keydown", "focusin"];
+    events.forEach(name => window.addEventListener(name, reveal));
+    return () => {
+      clearTimeout(timeout);
+      events.forEach(name => window.removeEventListener(name, reveal));
+    };
+  }, [isRunning, panel, blank, locked]);
 
-  const formatTime = (seconds, full = showSeconds) => {
-    if (!full) seconds = Math.ceil(seconds / 60) * 60;
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    const remainingSeconds = seconds % 60;
-    if (full) {
-      return `${hours.toString().padStart(2, "0")}:${minutes
-        .toString()
-        .padStart(2, "0")}:${remainingSeconds.toString().padStart(2, "0")}`;
-    } else {
-      return `${hours.toString().padStart(2, "0")}:${minutes
-        .toString()
-        .padStart(2, "0")}`;
+  useEffect(() => {
+    function shortcut(event) {
+      if (panel || editing || event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
+          event.target.closest?.("input,textarea,select,[contenteditable]")) return;
+      const key = event.key.toLowerCase();
+      if (key === "l" && active && !blank) lock(!locked);
+      else if (locked) return;
+      else if (key === "f") fullscreen();
+      else if (key === "h" && isRunning) conceal(v => !v);
+      else if (key === " " && !blank && !event.target.closest?.("button,a")) {
+        event.preventDefault();
+        if (isRunning) t.pauseTimer();
+        else t.startTimer();
+      }
     }
-  };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  });
 
-  function editField(field) {
+  useEffect(() => {
+    if (!active) lock(false);
+    if (finished) hide(false);
+  }, [active, finished, lock]);
+
+  function editable(field) {
     const title = field === "title";
+    const ref = title ? titleRef : timeRef;
     const label = title ? "Edit exam title" : "Edit duration (HH:MM:SS)";
-    const display = title ? heading : formatTime(timeRemaining);
-    const ref = title ? titleButton : timeButton;
-    const style = title ? "text-5xl font-bold mb-8" :
-      "text-[8rem] sm:text-[10rem] md:text-[12rem] font-mono p-8 rounded-lg shadow-lg";
-    if (editor?.field !== field) {
-      const open = () => {
-        const value = title ? heading : formatTime(timeRemaining, true);
-        setEditor({ field, value, initial: value });
-      };
-      return (
-        <button ref={ref} className={style} aria-label={label + ", " + display}
-          title={label} onDoubleClick={open}
-          onClick={(event) => { if (event.detail === 0) open(); }}>
-          {display}
-        </button>
-      );
+    const value = title ? prefs.title : digits(left, prefs.seconds);
+    const style = title ? "heading" : "digits";
+    if (editing !== field) {
+      const start = () => { pendingEdit.current = field; error(false); edit(field); };
+      return <button className={style} ref={ref} aria-label={label + ", " + value}
+        title={label} onDoubleClick={start} onClick={start}>
+        {value}{title && <PencilSquareIcon aria-hidden="true" />}
+      </button>;
     }
-    const close = (save, focus) => {
-      if (save && title) setHeading(editor.value.trim() || heading);
-      if (save && !title) {
-        if (!/^\d{2}:[0-5]\d:[0-5]\d$/.test(editor.value) || editor.value === "00:00:00") {
-          if (focus) {
-            setEditor({ ...editor, error: true });
-            return;
-          }
-        } else if (editor.value !== editor.initial) {
-          const [h, m, sec] = editor.value.split(":").map(Number);
-          configure(h * 3600 + m * 60 + sec);
+    function finish(input, cancel, focus) {
+      if (pendingEdit.current !== field) return;
+      if (!cancel && title) update("title", input.trim() || prefs.title);
+      if (!cancel && !title) {
+        if (!/^\d{2}:[0-5]\d:[0-5]\d$/.test(input) || input === "00:00:00") {
+          if (focus) { error(true); return; }
+        } else {
+          const [h, m, s] = input.split(":").map(Number);
+          t.configure(h * 3600 + m * 60 + s);
         }
       }
-      if (focus) returnFocus.current = ref;
-      setEditor(null);
-    };
-    return (
-      <>
-        <input autoFocus aria-label={label} value={editor.value}
-          className={style + " max-w-full bg-transparent text-center"}
-          onFocus={(event) => event.target.select()}
-          onChange={(event) => setEditor({ ...editor, value: event.target.value, error: false })}
-          onBlur={() => close(true, false)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === "Escape") {
-              event.preventDefault();
-              close(event.key === "Enter", true);
-            }
-          }} />
-        {editor.error && <span role="alert">Enter a positive duration as HH:MM:SS.</span>}
-      </>
-    );
+      pendingEdit.current = null;
+      edit("");
+      if (focus) restoreFocus.current = ref;
+    }
+    return <>
+
+      <input autoFocus aria-label={label} className={style} maxLength={title ? 70 : 8}
+        defaultValue={title ? value : digits(left)} onFocus={e => e.target.select()}
+        onBlur={e => finish(e.target.value, false, false)}
+        onKeyDown={e => {
+          if (["Enter", "Escape"].includes(e.key)) {
+            e.preventDefault();
+            finish(e.currentTarget.value, e.key === "Escape", true);
+          }
+        }} />
+      {invalid && <span role="alert">Enter a positive duration as HH:MM:SS.</span>}
+    </>;
   }
 
-  // Custom icons for seconds toggle
-  const SecondsIcon = ({ className }) => (
-    <svg
-      viewBox="0 0 34 34"
-      fill="none"
-      className={className}
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <rect
-        x="2"
-        y="2"
-        width="32"
-        height="32"
-        rx="6"
-        fill="#fff"
-        stroke="#2563eb"
-        strokeWidth="2"
-      />
-      <text x="4" y="22" fontFamily="monospace" fontSize="14" fill="#2563eb">
-        :59
-      </text>
-    </svg>
-  );
-  const SecondsOffIcon = ({ className }) => (
-    <svg
-      viewBox="0 0 34 34"
-      fill="none"
-      className={className}
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <rect
-        x="2"
-        y="2"
-        width="32"
-        height="32"
-        rx="6"
-        fill="#f3f4f6"
-        stroke="#6b7280"
-        strokeWidth="2"
-      />
-      <text x="4" y="22" fontFamily="monospace" fontSize="14" fill="#6b7280">
-        :59
-      </text>
-      <line
-        x1="6"
-        y1="26"
-        x2="26"
-        y2="6"
-        stroke="#ef4444"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-
-  return (
-    <div
-      className={`flex flex-col items-center justify-center h-screen transition-colors duration-1000 ${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-100 text-black"}`}
-    >
-      {animationsEnabled && (
-        <RadialWaveAnimation animationIntensity={animationIntensity} />
-      )}
-
-      <div className="absolute top-4 right-4 flex flex-col items-center">
-        {/* Previous icons */}
-        <button aria-label="Switch theme" aria-pressed={theme === "dark"} onClick={toggleTheme}>
-          {theme === "light" ? (
-            <MoonIcon className="w-8 h-8 text-gray-800 hover:text-gray-600" />
-          ) : (
-            <SunIcon className="w-8 h-8 text-yellow-400 hover:text-yellow-200" />
-          )}
-        </button>
-
-        {/* Toggle seconds display */}
-        <div className="mt-4">
-          <button aria-label="Toggle seconds" aria-pressed={showSeconds}
-            onClick={() => setShowSeconds((prev) => !prev)}
-            className={`w-8 h-8 hover:text-gray-600 transition`}
-            title={showSeconds ? "Hide Seconds" : "Show Seconds"}
-          >
-            {showSeconds ? (
-              <SecondsIcon className="w-6 h-6" />
-            ) : (
-              <SecondsOffIcon className="w-6 h-6" />
-            )}
-          </button>
+  const severity = seconds => seconds <= 0 ? "urgent" :
+    ["", "warning", "late", "urgent"][prefs.warnings.filter(n => seconds <= n * 60).length];
+  const display = n => n < 0 && prefs.overtime ? "+" + digits(-n) : digits(Math.max(0, n), prefs.seconds);
+  const phase = isPaused ? "Paused" : finished ? "Finished" : isRunning ? "In progress" : "Exam setup";
+  const options = [
+    ["seconds", "Show seconds"], ["clock", "Show current time"], ["dark", "Dark background"],
+    ["awake", "Keep screen awake"], ["overtime", "Count up after expiry"],
+    ["animations", "Background animation"],
+  ];
+  const controls = quiet && isRunning;
+  return <main className={["timer", prefs.dark && "dark", exam && "exam", controls && "quiet",
+      !prefs.seconds && left >= 0 && "short", (left < 0 || left >= 360000) && "wide"].filter(Boolean).join(" ")}>
+    {prefs.animations && !blank && <RadialWaveAnimation animationIntensity={prefs.intensity} />}
+    <header className="toolbar" aria-hidden={controls}>
+      <div className="brand"><ClockIcon />{phase}</div>
+      {locked ? <Tool label="Unlock controls" icon={LockClosedIcon} onClick={() => lock(false)}>Unlock</Tool> :
+        <nav aria-label="Display controls">
+          {!exam && <Tool label="Templates" icon={BookmarkIcon} onClick={open("Templates")}>Templates</Tool>}
+          {active && !blank && <Tool label="Lock controls" icon={LockOpenIcon} onClick={() => lock(true)} />}
+          <Tool label="Announcement" icon={MegaphoneIcon} onClick={open("Announcement")} />
+          <Tool label="Toggle seconds" aria-pressed={prefs.seconds} onClick={() => toggle("seconds")}>:59</Tool>
+          <Tool label="Switch theme" icon={prefs.dark ? SunIcon : MoonIcon} onClick={() => toggle("dark")} />
+          <Tool label="Hide timer" aria-pressed={blank} icon={blank ? EyeSlashIcon : EyeIcon} onClick={() => hide(!blank)} />
+          <Tool label="Animation settings" icon={SparklesIcon} onClick={open("Animation")} />
+          <Tool label="Display settings" icon={AdjustmentsHorizontalIcon} onClick={open("Settings")} />
+          <Tool label="Toggle fullscreen" icon={full ? ArrowsPointingInIcon : ArrowsPointingOutIcon}
+            onClick={fullscreen} />
+        </nav>}
+    </header>
+    {notice && <p role="alert">{notice}</p>}
+    {!blank && <>
+      <section className="stage">
+        <h1>{exam ? prefs.title : editable("title")}</h1>
+        {exam && <div className="phase" role="status">
+          {isPaused && "Paused · "}{left <= 0 ? (groups.length ? "Standard time ended" : "Time's up!") :
+            "Time remaining"}
+          {finished && groups.length > 0 && " · All finished"}
+        </div>}
+        {exam ? <div className={"digits " + severity(left)}>{display(left)}</div> : editable("time")}
+        {!exam && <div className="presets">
+          {[15,30,60,90,100,120,150,180].map(n =>
+            <button key={n} aria-pressed={left === n * 60} onClick={() => t.configure(n * 60)}>{n} min</button>)}
+        </div>}
+        {exam && <div className="times">
+          {prefs.clock && <span>Now <strong>{wall.format(now)}</strong></span>}
+          {deadline && !isPaused && <span>{left > 0 ? "Ends" : "Ended"} <strong>{ending(deadline, now)}</strong></span>}
+        </div>}
+        {groups.length > 0 && <div className="groups">{groups.map(n =>
+          <div key={n}><span>+{n} min</span> <strong className={exam ? severity(t.seconds(n)) : ""}>
+            {display(t.seconds(n))}</strong>
+            {exam && deadline && !isPaused && <span>{ending(deadline + n * 60000, now)}</span>}
+          </div>)}</div>}
+        {message && <p className="announcement" aria-live="polite">{message}</p>}
+      </section>
+      {!locked && <footer aria-hidden={controls}>
+        <div className="actions">
+          {!exam && <Tool label="Extra time groups" icon={PlusIcon} onClick={open("Extra time")}>Extra time</Tool>}
+          {isRunning ? <Tool label="Pause" icon={PauseIcon} className="primary" onClick={t.pauseTimer}>Pause</Tool> :
+            <Tool label={isPaused ? "Resume" : "Start"} icon={PlayIcon} className="primary" onClick={t.startTimer}>
+              {isPaused ? "Resume" : finished ? "Restart" : "Start exam"}</Tool>}
+          {finished && <button disabled>Pause</button>}
+          {active && <Tool label="Stop" icon={StopIcon} onClick={() => t.resetTimer("Stopping")} />}
+          {exam && <Tool label="Reset" icon={ArrowPathIcon} onClick={() => t.resetTimer("Resetting")}>Reset</Tool>}
+          {!finished && <>
+            {active && <button onClick={() => t.adjust(1)}>+1</button>}
+            <Tool label="Add five minutes" onClick={() => t.adjust(5)}>+5 min</Tool>
+            {active && <button onClick={() => t.adjust(10)}>+10</button>}
+            <button onClick={open("Adjust time")}>Adjust</button>
+          </>}
         </div>
-
-        {/* Animation controls with popup */}
-        <div className="relative mt-4">
-          <button aria-label="Animation settings" ref={animationButton} aria-expanded={showAnimationControls}
-            onClick={() => setShowAnimationControls(!showAnimationControls)}
-            // onMouseEnter={() => setShowAnimationControls(true)}
-            className="relative"
-          >
-            {animationsEnabled ? (
-              <PauseIcon className="w-8 h-8 text-red-500 hover:text-red-400" />
-            ) : (
-              <PlayIcon className="w-8 h-8 text-green-500 hover:text-green-400" />
-            )}
-          </button>
-
-          {/* Animation Controls Popup */}
-          {showAnimationControls && (
-            <div
-              ref={animationControlsRef}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  setShowAnimationControls(false);
-                  animationButton.current.focus();
-                }
-              }}
-              className={`absolute right-10 top-0 p-4 rounded-lg shadow-lg z-50 w-64
-                ${theme === "dark" ? "bg-gray-800" : "bg-white"}`}
-            >
-              <div className="flex items-center justify-between mb-4">
-                <SpeakerWaveIcon className="w-6 h-6" />
-                <span className="ml-2">Animation Intensity</span>
-              </div>
-
-              <div className="flex items-center space-x-2">
-                <input
-                  type="range" aria-label="Animation intensity"
-                  min="0"
-                  max="100"
-                  value={animationIntensity}
-                  onChange={(e) =>
-                    setAnimationIntensity(Number(e.target.value))
-                  }
-                  className={`w-full h-2 rounded-lg appearance-none cursor-pointer
-                    ${theme === "dark" ? "bg-gray-600" : "bg-gray-200"}
-                    [&::-webkit-slider-thumb]:appearance-none
-                    [&::-webkit-slider-thumb]:w-4
-                    [&::-webkit-slider-thumb]:h-4
-                    [&::-webkit-slider-thumb]:rounded-full
-                    [&::-webkit-slider-thumb]:bg-blue-500
-                    [&::-webkit-slider-thumb]:cursor-pointer
-                    [&::-moz-range-thumb]:w-4
-                    [&::-moz-range-thumb]:h-4
-                    [&::-moz-range-thumb]:rounded-full
-                    [&::-moz-range-thumb]:bg-blue-500
-                    [&::-moz-range-thumb]:cursor-pointer`}
-                />
-                <span className="w-8 text-center">{animationIntensity}%</span>
-              </div>
-
-              <div className="flex justify-between mt-4">
-                <button
-                  onClick={() => setAnimationsEnabled(!animationsEnabled)}
-                  className={`px-3 py-1 rounded ${
-                    animationsEnabled
-                      ? "bg-red-500 hover:bg-red-600"
-                      : "bg-green-500 hover:bg-green-600"
-                  } text-white`}
-                >
-                  {animationsEnabled ? "Disable" : "Enable"}
-                </button>
-                <button
-                  onClick={() => setAnimationIntensity(50)}
-                  className="px-3 py-1 rounded bg-gray-500 hover:bg-gray-600 text-white"
-                >
-                  Reset
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Rest of the icons */}
-        <button aria-label="Add five minutes"  onClick={addFiveMinutes} className="mt-4">
-          <PlusCircleIcon className="w-8 h-8 text-blue-500 hover:text-blue-400" />
-        </button>
-
-        <button aria-label="Toggle fullscreen" aria-pressed={isFullScreen} onClick={toggleFullScreen} className="mt-4">
-          {isFullScreen ? (
-            <ArrowsPointingInIcon
-              className={`w-8 h-8 cursor-pointer ${theme === "dark" ? "text-gray-200 hover:text-gray-400" : "text-gray-800 hover:text-gray-600"}`}
-            />
-          ) : (
-            <ArrowsPointingOutIcon
-              className={`w-8 h-8 cursor-pointer ${theme === "dark" ? "text-gray-200 hover:text-gray-400" : "text-gray-800 hover:text-gray-600"}`}
-            />
-          )}
-        </button>
-
-        <button aria-label="Hide timer" aria-pressed={isHidden} onClick={toggleVisibility} className="mt-4">
-          {isHidden ? (
-            <EyeSlashIcon className="w-8 h-8 text-red-500 hover:text-red-400 cursor-pointer" />
-          ) : (
-            <EyeIcon className="w-8 h-8 text-green-500 hover:text-green-400 cursor-pointer" />
-          )}
-        </button>
-      </div>
-
-      {!isHidden && (
-        <>
-          <h1>{editField("title")}</h1>
-
-          {/* Preset Duration Buttons */}
-          <div className="flex flex-wrap justify-center gap-2 mb-8 max-w-4xl px-4">
-            {presetDurations.map((duration) => (
-              <button
-                key={duration}
-                onClick={() => configure(duration * 60)}
-                className={`px-4 py-2 rounded-lg text-white transition-colors
-                  ${
-                    timeRemaining === duration * 60
-                      ? "bg-blue-600 ring-2 ring-blue-400"
-                      : "bg-blue-500 hover:bg-blue-600"
-                  }
-                  ${isRunning || isPaused ? "opacity-50" : "opacity-100"}
-                `}
-              >
-                {duration} min
-              </button>
-            ))}
-          </div>
-
-          {editField("time")}
-          <div role="status">
-            {timeRemaining === 0 && (
-              <p className="mt-8 text-4xl font-bold text-red-600">Time's up!</p>
-            )}
-          </div>
-
-          <div className="mt-8 flex flex-wrap justify-center gap-4">
-            <button
-              onClick={startTimer}
-              disabled={isRunning}
-              className={`px-6 py-3 text-white rounded-lg shadow ${
-                isRunning
-                  ? "bg-gray-500 cursor-not-allowed"
-                  : "bg-green-500 hover:bg-green-600"
-              }`}
-            >
-              {isPaused ? "Resume" : "Start"}
-            </button>
-            <button
-              onClick={pauseTimer}
-              disabled={!isRunning}
-              className={`px-6 py-3 text-white rounded-lg shadow ${
-                !isRunning
-                  ? "bg-gray-500 cursor-not-allowed"
-                  : "bg-yellow-500 hover:bg-yellow-600"
-              }`}
-            >
-              Pause
-            </button>
-            <button
-              onClick={() => resetTimer("Stopping")}
-              disabled={!isRunning && !isPaused}
-              className={`px-6 py-3 text-white rounded-lg shadow ${
-                !isRunning && !isPaused
-                  ? "bg-gray-500 cursor-not-allowed"
-                  : "bg-red-500 hover:bg-red-600"
-              }`}
-            >
-              Stop
-            </button>
-            <button
-              onClick={() => resetTimer("Resetting")}
-              className="px-6 py-3 bg-blue-500 text-white rounded-lg shadow hover:bg-blue-600"
-            >
-              Reset
-            </button>
-          </div>
-        </>
-      )}
-
-      <a
-        href="https://github.com/amessbee/timer"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="signature absolute bottom-4 right-6 text-xs text-gray-500 z-20"
-      >
-        amessbee/timer
-      </a>
-      <VisitorCounter />
-    </div>
-  );
-};
-
-export default ExamTimerClock;
+        <small>{isRunning && prefs.awake && (awake ? "Screen awake · " : "Wake lock unavailable · ")}
+          {exam ? "Space  Pause / resume     F  Full screen     H  Controls     L  Lock" :
+            "Select the title or time to edit     ·     Space to start     ·     F for full screen"}</small>
+      </footer>}
+      {exam && <div className="track" role="progressbar" aria-label="Standard time remaining"
+        aria-valuenow={Math.round(t.progress * 100)}><div className={severity(left)} style={{ width: t.progress * 100 + "%" }} /></div>}
+    </>}
+    {panel && <Sheet title={panel} close={close}>
+      {panel === "Settings" && <>
+        {options.map(([key, label]) => <label key={key}>{label}
+          <input type="checkbox" checked={prefs[key]} onChange={() => toggle(key)} /></label>)}
+        <form onSubmit={e => {
+          e.preventDefault();
+          const values = new FormData(e.currentTarget);
+          const warnings = values.has("enabled") ? values.getAll("warning").map(Number) : [];
+          if (warnings.some((n,i) => !validMinutes(n) || (i && n >= warnings[i-1]))) {
+            window.alert("Use three decreasing whole minutes, for example 15, 5, 1."); return;
+          }
+          update("warnings", warnings); close();
+        }}>
+          <label>Color warnings (minutes)<input type="checkbox" name="enabled" defaultChecked={!!prefs.warnings.length} /></label>
+          <div className="row">{(prefs.warnings.length ? prefs.warnings : defaults.warnings).map((n,i) =>
+            <input key={i} aria-label={["Amber","Orange","Red"][i]} type="number" min="1" max="1440" name="warning" defaultValue={n} />)}</div>
+          <button className="primary">Save warnings</button>
+        </form>
+      </>}
+      {panel === "Animation" && <>
+        <label>Background animation<input type="checkbox" checked={prefs.animations} onChange={() => toggle("animations")} /></label>
+        <label>Intensity {prefs.intensity}%<input type="range" min="1" max="100" value={prefs.intensity}
+          onChange={e => update("intensity", Number(e.target.value))} /></label>
+      </>}
+      {panel === "Announcement" && <form onSubmit={e => {
+        e.preventDefault(); announce(e.currentTarget.elements.message.value.trim()); close();
+      }}>
+        <textarea name="message" aria-label="Message" placeholder="Please write your roll number" maxLength="160" defaultValue={message} />
+        <div className="row"><button className="primary">Display message</button>
+          <button type="button" onClick={() => { announce(""); close(); }}>Clear</button></div>
+      </form>}
+      {panel === "Adjust time" && <form onSubmit={e => {
+        e.preventDefault(); t.adjust(Number(e.currentTarget.elements.minutes.value)); close();
+      }}>
+        <p>Enter whole minutes. Use a minus sign to shorten all timers.</p>
+        <input aria-label="Minutes" name="minutes" type="number" required min="-1440" max="1440" defaultValue="5" />
+        <button className="primary">Apply adjustment</button>
+      </form>}
+      {panel === "Extra time" && <>
+        <p>Each group starts with the main exam and gets the extra minutes shown. Pause and adjustments apply to everyone.</p>
+        {groups.map(n => <div key={n} className="row">+{n} min
+          <button onClick={() => t.configure(left, "", groups.filter(m => m !== n))}>Remove</button></div>)}
+        {groups.length < 4 && <form onSubmit={e => {
+          e.preventDefault();
+          const n = Number(e.currentTarget.elements.minutes.value);
+          if (!groups.includes(n)) t.configure(left, "", [...groups,n].sort((a,b) => a-b));
+          close();
+        }}>
+          <input type="number" aria-label="Extra minutes" name="minutes" min="1" max="1440" required defaultValue="30" />
+          <button className="primary">Add group</button>
+        </form>}
+      </>}
+      {panel === "Templates" && <>
+        <form onSubmit={e => {
+          e.preventDefault();
+          const name = e.currentTarget.elements.template.value.trim();
+          if (!name || (templates.some(x => x.name === name) && !window.confirm("Replace this template?"))) return;
+          store([...templates.filter(x => x.name !== name), { name, prefs, groups, left }]); close();
+        }}>
+          <input name="template" aria-label="Template name" required maxLength="60" defaultValue={prefs.title} />
+          <button className="primary">Save current setup</button>
+        </form>
+        {templates.map(item => <div className="row" key={item.name}>
+          <button onClick={() => { save(item.prefs); t.configure(item.left, "", item.groups); announce(""); close(); }}>
+            {item.name} · {digits(item.left)}</button>
+          <button onClick={() => { if (window.confirm("Delete this template?")) store(templates.filter(x => x !== item)); }}>Delete</button>
+        </div>)}
+      </>}
+    </Sheet>}
+    <VisitorCounter />
+  </main>;
+}

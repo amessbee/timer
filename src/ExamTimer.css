@@ -1,0 +1,93 @@
+.timer {
+  --bg:#f6f8f7; --surface:#fff; --ink:#142c33; --muted:#52696e;
+  --line:#d5dfde; --accent:#006f61; --tint:#def2eb;
+  --amber:#906000; --orange:#b34c0a; --red:#bf2437;
+  background:var(--bg); color:var(--ink); min-height:100vh; min-height:100dvh;
+  display:grid; grid-template-rows:auto 1fr auto; position:relative;
+  font-family:system-ui,sans-serif; text-align:center; line-height:1.25;
+  font-variant-numeric:tabular-nums;
+}
+.timer.dark {
+  color-scheme:dark; --bg:#09181e; --surface:#13282f; --ink:#f3faf8;
+  --muted:#adc5c8; --line:#345059; --accent:#66e4c4; --tint:#143e39;
+  --amber:#ffd46c; --orange:#ffac6c; --red:#ff7681;
+}
+.timer header,.timer nav,.timer .row,.timer .brand,.timer .actions,.timer .presets,
+.timer .groups,.timer .times,.timer label { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.timer header,.timer .row,.timer label { justify-content:space-between }
+.timer .toolbar { padding:clamp(12px,2.5vh,32px) 3vw; position:relative; z-index:1 }
+.timer .brand,.timer .phase { color:var(--accent); font-size:14px; font-weight:700; text-transform:uppercase; letter-spacing:.12em }
+.timer .phase { font-size:clamp(14px,2.3vmin,32px); margin-top:2vh }
+.timer svg { width:1.3em; height:1.3em; flex-shrink:0 }
+.timer .brand svg { width:30px; height:30px }
+.timer button {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  padding:10px 15px; min-height:44px; background:var(--surface); color:var(--ink);
+  border:1px solid var(--line); border-radius:12px; font-size:16px; font-weight:550;
+}
+.timer nav button { background:transparent; border-color:transparent; padding:9px; min-width:42px }
+.timer button:hover,.timer button[aria-pressed=true] { background:var(--tint); color:var(--accent) }
+.timer .presets button[aria-pressed=true] { border-color:var(--accent) }
+.timer button:disabled { opacity:.45; cursor:default }
+.timer .primary { background:var(--accent); color:var(--surface); padding:15px 30px; font-size:19px; border-color:var(--accent) }
+.timer .primary:hover { background:var(--ink); color:var(--surface) }
+.timer :focus-visible { outline:3px solid var(--accent); outline-offset:3px }
+.timer .stage { align-self:center; padding:2vh 2vw; position:relative; min-width:0; grid-row:2 }
+.timer .heading,.timer h1 { font-size:clamp(24px,4.5vmin,76px); font-weight:600; letter-spacing:-.035em; overflow-wrap:anywhere }
+.timer .heading,.timer .digits { padding:0; border:none; background:transparent; color:var(--ink); text-align:center; max-width:100%; }
+.timer .heading svg { width:.6em; color:var(--muted) }
+.timer .digits {
+  display:block; margin:1.5vh auto 3vh; font-family:Arial,sans-serif; font-weight:700;
+  line-height:1.06; font-size:min(18vw,29vh); letter-spacing:-.035em; white-space:nowrap;
+}
+.timer.exam .digits { font-size:min(21vw,42vh); margin:1vh auto }
+.timer.short .digits:not(input) { font-size:min(32vw,36vh) }
+.timer.short.exam .digits { font-size:min(34vw,45vh) }
+.timer input.digits { width:96vw; font-size:min(18vw,30vh) }
+.timer .times,.timer .groups,.timer .actions,.timer .presets { justify-content:center }
+.timer .times { color:var(--muted); gap:4vw; font-size:clamp(18px,3.5vmin,64px) }
+.timer .times strong { color:var(--ink); font-weight:600 }
+.timer .groups { margin-top:3vh; gap:1.5vw }
+.timer .groups div { display:flex; align-items:baseline; gap:.65em; padding:8px 14px; border:1px solid var(--line); border-radius:12px; font-size:clamp(14px,2.2vmin,32px) }
+.timer .groups strong { font-size:1.45em }
+.timer .announcement { margin:2vh auto 0; color:var(--accent); font-weight:600; font-size:clamp(22px,4vmin,72px); overflow-wrap:anywhere; max-width:90vw }
+.timer footer { grid-row:3; padding:12px 2vw max(3vh,22px); position:relative }
+.timer small { display:block; margin-top:16px; color:var(--muted); white-space:pre-wrap; font-size:14px }
+.timer.quiet { cursor:none }
+.timer.quiet .toolbar,.timer.quiet footer { visibility:hidden }
+.timer .track { height:clamp(6px,1vh,16px); position:fixed; bottom:0; width:100%; background:var(--line); color:var(--accent) }
+.timer .track div { height:100%; background:currentColor }
+.timer .warning { color:var(--amber) }
+.timer .late { color:var(--orange) }
+.timer .urgent,.timer [role=alert] { color:var(--red) }
+.timer dialog { margin:auto; width:min(92vw,440px); max-height:90dvh; border-radius:20px; padding:24px; background:var(--surface); color:var(--ink); text-align:left; box-shadow:0 16px 70px #001b2833 }
+.timer dialog::backdrop { background:#061e2b75 }
+.timer h2 { font-size:24px; font-weight:650 }
+.timer dialog header { margin-bottom:16px }
+.timer dialog label,.timer dialog .row { padding:10px 0 }
+.timer dialog form { display:grid; gap:12px; margin-top:14px }
+.timer dialog input,.timer textarea { background:var(--bg); border:1px solid var(--line); padding:10px; border-radius:8px; min-width:0; width:100%; accent-color:var(--accent) }
+.timer textarea { min-height:120px }
+.timer input[type=checkbox] { width:21px; height:21px }
+.timer .row input { flex:1 }
+.timer .row button { overflow-wrap:anywhere; max-width:100% }
+@media(max-width:740px) {
+  .timer .toolbar { justify-content:center }
+  .timer nav { justify-content:center; gap:2px }
+  .timer .presets button,.timer .actions button:not(.primary) { padding:8px; font-size:14px }
+  .timer small { font-size:12px; margin-top:10px }
+}
+@media(max-height:540px) {
+  .timer .toolbar,.timer footer,.timer .stage { padding-block:6px }
+  .timer small { display:none }
+  .timer.exam .digits { font-size:min(19vw,32vh) }
+}
+
+.timer.wide .digits { font-size:min(17vw,36vh) }
+.timer .stage:has(.groups,.announcement) .digits { font-size:min(19vw,30vh) }
+.timer.wide .stage:has(.groups,.announcement) .digits { font-size:min(17vw,30vh) }
+.timer .toolbar,.timer footer { transition:opacity .2s }
+.timer.quiet .toolbar,.timer.quiet footer { opacity:0 }
+@media(prefers-reduced-motion:no-preference) {
+  .timer .digits,.timer .track div { transition:color .65s }
+}

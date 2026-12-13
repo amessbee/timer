@@ -20,32 +20,21 @@ This project is an exam timer application built with JavaScript, HTML, and CSS. 
 
 The Exam Timer app offers several interactive features to customize your experience:
 
-### Timer Controls
+### Set up an exam
 
-- **Preset Durations**: Click on any of the preset duration buttons (15, 30, 60, 90, 100, 120, 150, or 180 minutes) to quickly set the timer.
-- **Custom Timer**: Double-click the timer or focus it and press Enter. Enter a positive HH:MM:SS duration. Press Enter to save or Escape to cancel. The title supports the same keyboard controls.
-- **Start/Pause/Stop/Reset**: Use the control buttons at the bottom to manage the timer.
-- **Add Time**: Click the "+" icon in the top-right corner to add 5 minutes to the current timer.
+Select the title or countdown to edit it. Enter hours, minutes and seconds as HH:MM:SS. Press Enter to save or Escape to cancel. Choose a preset or add up to four extra-time groups. Each group has its own countdown and end time. Templates save the title, duration, extra-time groups and display preferences in this browser.
 
-### Customization
+### Project the timer
 
-- **Edit Title**: Double-click on the "Exam Timer" text to change it to any title you prefer.
-- **Theme Toggle**: Click the sun/moon icon in the top-right corner to switch between light and dark themes.
-- **Animation Controls**: Click the play/pause icon to access animation settings:
-  - Adjust the animation intensity using the slider
-  - Enable or disable animations completely
-  - Reset to default animation settings
+Start the exam to hide setup. Controls disappear after five seconds. Move the pointer, tap the display or press Tab to reveal them. Space starts, pauses or resumes when no control has focus. F toggles fullscreen, H toggles running controls and L locks or unlocks controls during an exam. Lock prevents accidental changes. It does not require a password.
 
-### Display Options
+Settings include the current clock, seconds, dark mode, overtime and wake lock. Keep the tab visible for wake lock. Check the indicator because permission and device support vary. The timer is silent and animation is off by default. Set three descending warning thresholds in minutes or disable color changes. With seconds hidden, positive time rounds up.
 
-- **Full Screen**: Click the expand icon to enter or exit full-screen mode.
-- **Hide/Show**: Click the eye icon to hide or show the timer (useful for presentations).
+Pause and adjustments apply to all groups. Enter negative minutes to shorten a running exam. Progress tracks the standard exam. At zero, extra-time groups continue. Overtime counts up from each deadline when enabled. Stop or Reset asks before discarding active progress. Use the megaphone to post or clear a temporary announcement.
 
 ### Persistence
 
-The timer saves its deadline locally. Reopening the page in the same browser accounts for elapsed time, including extensions. Paused exams stay frozen. Stop and Reset ask for confirmation during an exam. When seconds are hidden, the display rounds up until time expires.
-
-Older saved sessions lack the original duration and cannot be restored reliably. Finish any active exam before upgrading.
+Open one timer tab per browser profile. The timer saves its deadline, groups and pause state locally. Reloading accounts for elapsed time. Templates and preferences stay on this device. Announcements clear on reload.
 
 ### Optional visitor counter
 
