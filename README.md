@@ -127,3 +127,7 @@ The project follows an open governance model, and all contributions are apprecia
 ## License
 
 Distributed under the MIT License.
+
+### Offline use and installation
+
+Visit the deployed timer once online and allow the first load to complete. Use your browser's install or Add to Home Screen option where supported. Check a reload offline before the exam. The production service worker caches the app under /timer/. Browser storage eviction can remove that cache. Close all timer tabs and reopen online between exams to activate updates.
